@@ -1,7 +1,9 @@
-name: Fabricar MM IPTV
+name: Probar MM IPTV
 
+# Solo pruebas: aquí no hay clave de firma ni se publica nada.
 on:
   push:
+    branches-ignore: [main]
   workflow_dispatch:
 
 env:
@@ -12,7 +14,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     permissions:
-      contents: write   # para guardar la APK en un release privado de este mismo repositorio
+      contents: read
     steps:
       - uses: actions/checkout@v4
 
@@ -25,21 +27,6 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      # La clave de firma vive en los secretos de GitHub; en main es obligatoria
-      - name: Preparar clave de firma
-        env:
-          FIRMA_B64: ${{ secrets.FIRMA_B64 }}
-          FIRMA_CLAVE: ${{ secrets.FIRMA_CLAVE }}
-        run: |
-          if [ -n "$FIRMA_B64" ] && [ -n "$FIRMA_CLAVE" ]; then
-            printf '%s' "$FIRMA_B64" | base64 -d > app/release.keystore
-            printf 'clave=%s\n' "$FIRMA_CLAVE" > app/firma.properties
-          elif [ "$GITHUB_REF_NAME" = main ]; then
-            echo "Faltan los secretos FIRMA_B64 y FIRMA_CLAVE: no se publica sin la firma de siempre"; exit 1
-          else
-            echo "::warning::Sin clave de firma: esta prueba no se instala encima de la app"
-          fi
-
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.13'
@@ -47,10 +34,6 @@ jobs:
       - name: Compilar APK
         run: |
           GITHUB_RUN_NUMBER=$NUMERO gradle :app:assembleGithubRelease --no-daemon
-          # La firma debe ser la de siempre, o los clientes no podrían actualizar
-          HUELLA=$("$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs app/build/outputs/apk/github/release/app-github-release.apk | grep -m1 -oiE 'SHA-256 digest: [0-9a-f]+' | awk '{print $NF}')
-          echo "Firma: $HUELLA"
-          if [ "$GITHUB_REF_NAME" = main ] && [ "$HUELLA" != f24fe602f63087f551402378a4cf2d5b233c85ad51e388d86e9caca5fbd0b770 ]; then echo "La firma no es la de MM IPTV"; exit 1; fi
 
       # Antes de guardar o publicar nada: que la guía siga calzando con los canales
       - name: Probar la guía y la voz
@@ -79,42 +62,14 @@ jobs:
           path: ${{ runner.temp }}/capturas
           retention-days: 5
 
-      # En main se publica como versión normal (la app la ofrece como actualización).
-      # En cualquier otra rama se publica como versión de prueba: no se ofrece sola,
-      # se descarga a mano desde la página de versiones para probarla.
-      # Solo main publica. Las ramas de prueba no se suben a la página pública de versiones.
-      - name: Publicar en repo de releases
-        if: github.ref_name == 'main'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          VERSION="1.0.$NUMERO"
-          TAG="v$VERSION"
-          cp app/build/outputs/apk/github/release/app-github-release.apk "$RUNNER_TEMP/MM-IPTV.apk"
-          cat > "$RUNNER_TEMP/version.json" <<EOF
-          {"versionCode": $NUMERO, "versionName": "$VERSION", "apkUrl": "https://github.com/Mela1981/iptv-player-releases/releases/download/$TAG/MM-IPTV.apk", "notas": "Versión $VERSION"}
-          EOF
-          if [ "$GITHUB_REF_NAME" = "main" ]; then
-            EXTRA=""
-            NOTES="Versión $VERSION"
-          else
-            EXTRA="--prerelease"
-            NOTES="Versión de prueba $VERSION (rama $GITHUB_REF_NAME)"
-          fi
-          # GPL: el código de esta misma versión se entrega junto a la app, sin la clave de firma
-          FUENTE="$RUNNER_TEMP/MM-IPTV-codigo-fuente.zip"
-          git archive --format=zip --prefix="mm-iptv-$VERSION/" -o "$FUENTE" HEAD
-          if unzip -Z1 "$FUENTE" | grep -E 'keystore|firma\.properties|/admin/|/licencias/worker'; then echo "El código público trae archivos privados"; exit 1; fi
-          gh release create "$TAG" "$RUNNER_TEMP/MM-IPTV.apk" "$RUNNER_TEMP/version.json" "$FUENTE" --repo Mela1981/iptv-player-releases --title "$TAG" --notes "$NOTES" $EXTRA
-
   # App de Windows: mismo número de versión que el APK, se sube a la misma release.
   windows:
     needs: build
     # En ramas de prueba, Windows solo si el mensaje del cambio dice [windows]
-    if: github.ref_name == 'main' || contains(github.event.head_commit.message, '[windows]')
+    if: contains(github.event.head_commit.message, '[windows]')
     runs-on: windows-latest
     permissions:
-      contents: write
+      contents: read
     steps:
       - uses: actions/checkout@v4
 
@@ -176,12 +131,3 @@ jobs:
           path: |
             MM-IPTV-Windows.msi
             MM-IPTV-Windows-portable.zip
-
-      # Solo main publica en la página pública (igual que el job de APK).
-      - name: Publicar en repo de releases
-        if: github.ref_name == 'main'
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release upload "v1.0.$NUMERO" MM-IPTV-Windows.msi MM-IPTV-Windows-portable.zip --repo Mela1981/iptv-player-releases --clobber
