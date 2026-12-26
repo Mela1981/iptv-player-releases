@@ -61,6 +61,13 @@ object LicenciaRules {
     fun gratisRestante(desde: Long, visto: Long, ahora: Long): Long =
         if (desde <= 0L) DIAS_GRATIS * DIA else (DIAS_GRATIS * DIA - (maxOf(visto, ahora) - desde)).coerceIn(0L, DIAS_GRATIS * DIA)
 
+    /**
+     * Inicio del plazo gratis después de preguntar al servicio cuánto lleva [usado] este equipo.
+     * Solo puede adelantarlo: reinstalar no da más días y una respuesta rara tampoco.
+     */
+    fun inicioGratis(desde: Long, usado: Long, ahora: Long): Long =
+        minOf(if (desde <= 0L) ahora else desde, ahora - usado.coerceIn(0L, DIAS_GRATIS * DIA))
+
     private fun quedan(gratis: Long): String =
         if (gratis <= DIA) "queda menos de 1 día" else "quedan ${(gratis + DIA - 1) / DIA} días"
 
@@ -189,6 +196,7 @@ object Licencia {
     }
 
     suspend fun revisar(alAbrir: Boolean = false): Boolean {
+        if (alAbrir && !completa) revisarGratis()
         val actual = guardada ?: run { if (alAbrir) avisar(); return true }
         val r = consultar(actual.codigo)
         if (guardada?.codigo != actual.codigo) return true
@@ -205,6 +213,36 @@ object Licencia {
             ?: (if (completa) null else LicenciaRules.avisoGratis(gratisRestante)) ?: return
         Config.setStr("licenciaAviso", hoy)
         aviso = texto
+    }
+
+    /** Huella anónima del PC: sale del identificador de Windows, que no cambia al reinstalar la app. */
+    private fun huella(): String? = runCatching {
+        val p = ProcessBuilder("reg", "query", "HKLM\\SOFTWARE\\Microsoft\\Cryptography", "/v", "MachineGuid", "/reg:64").redirectErrorStream(true).start()
+        val texto = p.inputStream.bufferedReader().readText()
+        val id = Regex("MachineGuid\\s+REG_SZ\\s+(\\S+)").find(texto)?.groupValues?.get(1) ?: return null
+        java.security.MessageDigest.getInstance("SHA-256").digest("mm-iptv:gratis:$id".toByteArray()).joinToString("") { "%02x".format(it) }
+    }.getOrNull()
+
+    /** Pregunta desde cuándo usa la app este PC. Sin internet sigue la cuenta que lleva la app. */
+    private suspend fun revisarGratis() {
+        val local = LicenciaRules.DIAS_GRATIS * LicenciaRules.DIA - gratisRestante
+        val usado = withContext(Dispatchers.IO) {
+            try {
+                val h = huella() ?: return@withContext null
+                val pedido = Request.Builder().url((System.getProperty("mm.licencias") ?: URL).replace("/v1/estado", "/v1/gratis"))
+                    .post(JSONObject().put("huella", h).put("usado", local).toString().toRequestBody("application/json; charset=utf-8".toMediaTypeOrNull())).build()
+                Http.client.newCall(pedido).execute().use { r ->
+                    if (!r.isSuccessful) null else JSONObject(r.body?.string().orEmpty()).optLong("usado", -1L).takeIf { it >= 0L }
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+        } ?: return
+        val ahora = System.currentTimeMillis()
+        if (ahora >= LicenciaRules.RELOJ_MINIMO) Config.setStr("gratisDesde", "${LicenciaRules.inicioGratis(numero("gratisDesde"), usado, ahora)}")
+        evaluar()
     }
 
     private suspend fun consultar(codigo: String): LicenciaGuardada? = withContext(Dispatchers.IO) {
@@ -288,7 +326,7 @@ fun LicenciaPage(pedir: Boolean = false) {
         Spacer(Modifier.height(12.dp))
         Text(
             "La licencia es solo de la app: no incluye canales, películas ni listas. Al activar se envían el código, un ID de este equipo " +
-                "(${Config.deviceId}), el sistema y la versión de la app.",
+                "(${Config.deviceId}), el sistema y la versión de la app. Para contar los días gratis se envía una huella anónima del PC.",
             color = Brand.Muted, fontSize = 13.sp,
         )
     }

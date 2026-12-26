@@ -35,6 +35,13 @@ object LicenciaRules {
     fun gratisRestante(desde: Long, visto: Long, ahora: Long): Long =
         if (desde <= 0L) DIAS_GRATIS * DIA else (DIAS_GRATIS * DIA - (maxOf(visto, ahora) - desde)).coerceIn(0L, DIAS_GRATIS * DIA)
 
+    /**
+     * Inicio del plazo gratis después de preguntar al servicio cuánto lleva [usado] este equipo.
+     * Solo puede adelantarlo: reinstalar no da más días y una respuesta rara tampoco.
+     */
+    fun inicioGratis(desde: Long, usado: Long, ahora: Long): Long =
+        minOf(if (desde <= 0L) ahora else desde, ahora - usado.coerceIn(0L, DIAS_GRATIS * DIA))
+
     private fun quedan(gratis: Long): String =
         if (gratis <= DIA) "queda menos de 1 día" else "quedan ${(gratis + DIA - 1) / DIA} días"
 

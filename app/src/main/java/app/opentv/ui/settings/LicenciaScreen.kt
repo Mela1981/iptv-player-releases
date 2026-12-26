@@ -130,7 +130,8 @@ fun LicenciaScreen(onBack: (() -> Unit)?) {
             Spacer(Modifier.height(16.dp))
             Text(
                 "La licencia es solo de la app: no incluye canales, películas ni listas. Al activar se envían el código, " +
-                    "un ID de este equipo (${Licencia.equipo(context)}), su modelo y la versión de la app.",
+                    "un ID de este equipo (${Licencia.equipo(context)}), su modelo y la versión de la app. " +
+                    "Para contar los días gratis se envía una huella anónima del equipo.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

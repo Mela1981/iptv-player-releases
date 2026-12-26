@@ -32,6 +32,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
  */
 object Licencia {
     const val URL = "https://licencias.mme.cl/v1/estado"
+    private const val URL_GRATIS = "https://licencias.mme.cl/v1/gratis"
     private const val PREFS = "mm_licencia"
     private const val PREFS_GRATIS = "mm_gratis"
 
@@ -142,6 +143,7 @@ object Licencia {
 
     /** Consulta de nuevo el código guardado. Sin internet no cambia nada. Devuelve si hubo respuesta. */
     suspend fun revisar(context: Context, alAbrir: Boolean = false): Boolean {
+        if (alAbrir && !_completa.value) revisarGratis(context)
         val actual = _guardada.value ?: run {
             if (alAbrir) avisar(context)
             return true
@@ -171,6 +173,46 @@ object Licencia {
         if (p.getLong("aviso_dia", -1L) == hoy) return
         p.edit().putLong("aviso_dia", hoy).apply()
         _aviso.value = texto
+    }
+
+    /**
+     * Huella anónima del equipo: no cambia al reinstalar la app y no permite saber quién es la persona.
+     * null en los equipos que no entregan un identificador propio.
+     */
+    @android.annotation.SuppressLint("HardwareIds")
+    private fun huella(context: Context): String? {
+        val id = android.provider.Settings.Secure.getString(context.contentResolver, android.provider.Settings.Secure.ANDROID_ID)
+        // El segundo es un valor repetido en muchos equipos por una falla conocida de Android
+        if (id.isNullOrBlank() || id == "9774d56d682e549c" || id.all { it == '0' }) return null
+        return java.security.MessageDigest.getInstance("SHA-256").digest("mm-iptv:gratis:$id".toByteArray())
+            .joinToString("") { "%02x".format(it) }
+    }
+
+    /** Pregunta desde cuándo usa la app este equipo. Sin internet sigue la cuenta que lleva la app. */
+    private suspend fun revisarGratis(context: Context) {
+        val huella = huella(context) ?: return
+        val p = context.getSharedPreferences(PREFS_GRATIS, Context.MODE_PRIVATE)
+        val local = LicenciaRules.DIAS_GRATIS * LicenciaRules.DIA - gratisRestante(context)
+        val usado = withContext(Dispatchers.IO) {
+            try {
+                val cuerpo = buildJsonObject { put("huella", JsonPrimitive(huella)); put("usado", JsonPrimitive(local)) }.toString()
+                val pedido = Request.Builder().url(URL_GRATIS)
+                    .post(cuerpo.toRequestBody("application/json; charset=utf-8".toMediaTypeOrNull())).build()
+                ServiceLocator.get(context).httpClient.newCall(pedido).execute().use { r ->
+                    if (!r.isSuccessful) null
+                    else Json.parseToJsonElement(r.body?.string().orEmpty()).jsonObject["usado"]?.jsonPrimitive?.contentOrNull?.toLongOrNull()
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
+        } ?: return
+        val ahora = System.currentTimeMillis()
+        if (ahora >= LicenciaRules.RELOJ_MINIMO) {
+            p.edit().putLong("desde", LicenciaRules.inicioGratis(p.getLong("desde", 0L), usado, ahora)).apply()
+        }
+        evaluar(context)
     }
 
     private suspend fun consultar(context: Context, codigo: String): LicenciaGuardada? = withContext(Dispatchers.IO) {

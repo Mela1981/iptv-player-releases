@@ -52,6 +52,17 @@ class LicenciaRulesTest {
         assertTrue(R.RELOJ_MINIMO < ahora)
     }
 
+    @Test fun reinstalarNoDaMasDias() {
+        // Recién instalada, pero el equipo ya llevaba 3 días: se acabó
+        assertEquals(0L, R.gratisRestante(R.inicioGratis(ahora, 3 * R.DIA, ahora), ahora, ahora))
+        assertEquals(2 * R.DIA, R.gratisRestante(R.inicioGratis(ahora, R.DIA, ahora), ahora, ahora))
+        // Un equipo nuevo parte con sus 3 días
+        assertEquals(3 * R.DIA, R.gratisRestante(R.inicioGratis(0L, 0L, ahora), ahora, ahora))
+        // El servicio nunca devuelve días ya usados
+        assertEquals(ahora - 2 * R.DIA, R.inicioGratis(ahora - 2 * R.DIA, 0L, ahora))
+        assertEquals(ahora, R.inicioGratis(ahora, -5L, ahora))
+    }
+
     @Test fun textos() {
         assertEquals("Versión gratis: te quedan 3 días.", R.describir(null, ahora, 3 * R.DIA))
         assertEquals("Versión gratis: te queda menos de 1 día.", R.describir(null, ahora, R.DIA))
