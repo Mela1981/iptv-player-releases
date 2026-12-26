@@ -1,0 +1,562 @@
+/*
+ * This file is part of OpenTV.
+ * Copyright (C) 2026 The OpenTV Contributors
+ * Licensed under the GNU General Public License v3.0 or later.
+ */
+package app.opentv.ui
+
+import androidx.compose.material.icons.filled.Home
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateDpAsState
+import app.opentv.R
+import app.opentv.core.findActivity
+import app.opentv.core.StatusBus
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.FiberManualRecord
+import androidx.compose.material.icons.filled.VideoLibrary
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.LiveTv
+import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Tv
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import app.opentv.core.AppSettings
+import androidx.compose.foundation.focusGroup
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import app.opentv.data.model.Channel
+import app.opentv.data.model.Movie
+import app.opentv.data.model.Recording
+import app.opentv.data.model.Series
+import app.opentv.ui.channels.HomeScreen
+import app.opentv.ui.downloads.LibraryScreen
+import app.opentv.ui.vod.MoviesScreen
+import app.opentv.ui.vod.MyViewScreen
+import app.opentv.ui.vod.SeriesScreen
+
+/**
+ * The shell: a slim navigation rail down the left over a content area. The rail sits collapsed as
+ * an icon strip and expands to show labels the moment focus lands in it — the TiviMate-style side
+ * menu people asked for, instead of a top bar that ate a row of the guide. It overlays the content
+ * rather than pushing it, so expanding the menu never reflows the guide underneath.
+ */
+enum class Tab(val labelRes: Int, val icon: ImageVector) {
+    HOME(R.string.nav_home, Icons.Filled.Home),
+    LIVE(R.string.nav_live_tv, Icons.Filled.LiveTv),
+    MY_VIEW(R.string.nav_my_view, Icons.Filled.History),
+    MOVIES(R.string.nav_movies, Icons.Filled.Movie),
+    SHOWS(R.string.nav_shows, Icons.Filled.Tv),
+    LIBRARY(R.string.nav_library, Icons.Filled.VideoLibrary),
+}
+
+private val RAIL_COLLAPSED = 76.dp
+private val RAIL_EXPANDED = 236.dp
+
+@Composable
+fun MainScreen(
+    isCurrentDestination: Boolean,
+    isTelevision: Boolean,
+    hasSources: Boolean,
+    isSyncing: Boolean,
+    onPlayChannel: (Channel) -> Unit,
+    onOpenMovie: (Movie) -> Unit,
+    onOpenSeries: (Series) -> Unit,
+    onResume: (mediaKey: String, url: String, title: String) -> Unit,
+    onAddSource: () -> Unit,
+    onRefresh: () -> Unit,
+    onClearCache: () -> Unit,
+    onOpenSearch: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onOpenProfiles: () -> Unit,
+    onPlayRecording: (Recording) -> Unit,
+    onPlayDownload: (mediaKey: String, url: String, title: String) -> Unit,
+    onPlayCatchup: (mediaKey: String, url: String, title: String, ua: String) -> Unit,
+    activeProfileName: String,
+    /** Buscar algo que ya se dijo por voz. */
+    onSearchText: (String) -> Unit = {},
+) {
+    // Content-type toggles: a switched-off type has its tab hidden here (and its sync skipped in
+    // CatalogRepository). Recordings is never a content type, so it always stays — which also means
+    // there is always at least one tab and never a blank shell, even with all three types off.
+    val context = LocalContext.current
+    val settings = remember { AppSettings.get(context) }
+    val liveEnabled by settings.liveEnabled.collectAsState()
+    val moviesEnabled by settings.moviesEnabled.collectAsState()
+    val seriesEnabled by settings.seriesEnabled.collectAsState()
+    val visibleTabs = remember(liveEnabled, moviesEnabled, seriesEnabled) {
+        buildList {
+            add(Tab.HOME) // MM IPTV: Inicio siempre primero; Atrás desde otra pestaña vuelve aquí
+            if (liveEnabled) add(Tab.LIVE)
+            if (moviesEnabled || seriesEnabled) add(Tab.MY_VIEW)
+            if (moviesEnabled) add(Tab.MOVIES)
+            if (seriesEnabled) add(Tab.SHOWS)
+            add(Tab.LIBRARY)
+        }
+    }
+    // The default/home tab is the first visible one — Live TV.
+    val homeTab = visibleTabs.first()
+
+    // Saveable: this screen is rebuilt when you come back from the player or a detail page, and a plain
+    // remember dropped you on the home tab instead of the one you left from.
+    var tab by rememberSaveable { mutableStateOf(homeTab) }
+
+    // If the selected tab gets hidden (its type toggled off while it's open), drop back to the
+    // home tab so the content area never tries to show a tab that's no longer there.
+    LaunchedEffect(visibleTabs) {
+        if (tab !in visibleTabs) tab = visibleTabs.first()
+    }
+
+    // Back from a non-home tab returns to the home tab rather than dropping out of the app.
+    BackHandler(enabled = isCurrentDestination && tab != homeTab) { tab = homeTab }
+
+    // On the home tab, Back would otherwise drop straight out to the TV launcher — one stray press
+    // and you've closed the app. Ask first. (A dialog or panel open in a child screen swallows Back
+    // before this, so this only fires at the true root.)
+    var showExit by remember { mutableStateOf(false) }
+    BackHandler(enabled = isCurrentDestination && tab == homeTab) { showExit = true }
+    if (showExit) {
+        AlertDialog(
+            onDismissRequest = { showExit = false },
+            title = { Text(stringResource(R.string.exit_title)) },
+            text = { Text(stringResource(R.string.exit_body)) },
+            confirmButton = {
+                TextButton(onClick = { showExit = false; context.findActivity()?.finish() }) {
+                    Text(stringResource(R.string.exit_confirm))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showExit = false }) { Text(stringResource(R.string.exit_cancel)) }
+            },
+        )
+    }
+
+    val tabContent: @Composable () -> Unit = {
+            when (tab) {
+                Tab.HOME -> HomeDashboard(
+                    tabs = visibleTabs,
+                    onSelectTab = { tab = it },
+                    onOpenSearch = onOpenSearch,
+                    onSearchText = onSearchText,
+                    onOpenSettings = onOpenSettings,
+                    onClearCache = onClearCache,
+                    onPlayChannel = onPlayChannel,
+                    onOpenMovie = onOpenMovie,
+                    onOpenSeries = onOpenSeries,
+                    onOpenProfiles = onOpenProfiles,
+                    hasSources = hasSources,
+                )
+                Tab.MY_VIEW -> MyViewScreen(
+                    onOpenMovie = onOpenMovie,
+                    onOpenSeries = onOpenSeries,
+                    onResume = onResume,
+                )
+                Tab.LIVE -> HomeScreen(
+                    isTelevision = isTelevision,
+                    hasSources = hasSources,
+                    isSyncing = isSyncing,
+                    onPlayChannel = onPlayChannel,
+                    onAddSource = onAddSource,
+                    onRefresh = onRefresh,
+                    onPlayCatchup = onPlayCatchup,
+                )
+                Tab.MOVIES -> MoviesScreen(
+                    onOpenMovie = onOpenMovie,
+                    onResume = onResume,
+                    onOpenSearch = onOpenSearch,
+                    hasSources = hasSources,
+                    isSyncing = isSyncing,
+                )
+                Tab.SHOWS -> SeriesScreen(
+                    onOpenSeries = onOpenSeries,
+                    onResume = onResume,
+                    onOpenSearch = onOpenSearch,
+                    hasSources = hasSources,
+                    isSyncing = isSyncing,
+                )
+                Tab.LIBRARY -> LibraryScreen(onPlay = onPlayDownload, onPlayRecording = onPlayRecording)
+            }
+    }
+
+    // A phone held upright: no room for a side rail next to the content, so the tabs move to a
+    // bar along the bottom and Search / profile / Settings to a slim bar along the top.
+    if (isCompactWidth()) {
+        Column(Modifier.fillMaxSize()) {
+            // El Inicio trae su propio encabezado (marca, hora, perfil); la barra general sobra ahí
+            if (tab != Tab.HOME) CompactTopBar(
+                title = stringResource(tab.labelRes),
+                activeProfileName = activeProfileName,
+                onOpenSearch = onOpenSearch,
+                onOpenProfiles = onOpenProfiles,
+                onOpenSettings = onOpenSettings,
+            )
+            Box(Modifier.weight(1f).fillMaxWidth()) { tabContent() }
+            StatusBar()
+            CompactTabBar(tabs = visibleTabs.filter { it != Tab.MY_VIEW }, current = tab, onSelect = { tab = it })
+        }
+        return
+    }
+
+    // The rail sits beside the content and pushes it, rather than floating over it. The Live TV
+    // screen has its own category rail down its left edge, and an overlaying menu would land on top
+    // of it and leave a sliver poking out — so they live side by side and never collide.
+    // Phones in landscape and tablets draw edge to edge: keep clear of the navigation bar and any
+    // camera cutout at the sides and bottom here, and of the status bar above the content below.
+    // A TV reports no insets, so nothing moves there.
+    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))) {
+      Row(Modifier.weight(1f).fillMaxWidth()) {
+        NavRail(
+            tabs = visibleTabs,
+            current = tab,
+            onSelect = { tab = it },
+            onOpenSearch = onOpenSearch,
+            onOpenSettings = onOpenSettings,
+            onOpenProfiles = onOpenProfiles,
+            onClearCache = onClearCache,
+            activeProfileName = activeProfileName,
+        )
+
+        Box(Modifier.weight(1f).fillMaxHeight().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))) { tabContent() }
+      }
+      StatusBar()
+    }
+}
+
+/**
+ * A slim line along the bottom that says what the app is doing in the background — loading
+ * channels, building the guide, loading movies — so a slow moment on a big provider reads as work
+ * in progress, not a frozen screen. Invisible when there's nothing to report.
+ */
+@Composable
+private fun StatusBar() {
+    val message by StatusBus.message.collectAsState()
+    val progress by StatusBus.progress.collectAsState()
+    val text = message ?: return
+    val p = progress
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .padding(horizontal = 16.dp, vertical = 6.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (p == null) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(14.dp),
+                    strokeWidth = 2.dp,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            } else {
+                Text(
+                    "${(p * 100).toInt()}%",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Text(
+                text,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (p != null) {
+            Spacer(Modifier.height(4.dp))
+            LinearProgressIndicator(
+                progress = { p },
+                modifier = Modifier.fillMaxWidth().height(3.dp),
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
+    }
+}
+
+/** The portrait top bar: which tab you are on, and the three things the rail keeps at its foot. */
+@Composable
+private fun CompactTopBar(
+    title: String,
+    activeProfileName: String,
+    onOpenSearch: () -> Unit,
+    onOpenProfiles: () -> Unit,
+    onOpenSettings: () -> Unit,
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surface)
+            .padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Image(
+            painter = painterResource(R.drawable.ic_mm_logo),
+            contentDescription = "MM IPTV",
+            modifier = Modifier.size(28.dp),
+        )
+        Spacer(Modifier.width(12.dp))
+        Text(
+            title,
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        val refreshList = rememberRefreshList()
+        IconButton(onClick = refreshList) {
+            Icon(Icons.Filled.Refresh, contentDescription = stringResource(R.string.refresh_list))
+        }
+        IconButton(onClick = onOpenSearch) {
+            Icon(Icons.Filled.Search, contentDescription = stringResource(R.string.nav_search))
+        }
+        IconButton(onClick = onOpenProfiles) {
+            Icon(Icons.Filled.Person, contentDescription = activeProfileName)
+        }
+        IconButton(onClick = onOpenSettings) {
+            Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.nav_settings))
+        }
+    }
+}
+
+/** The portrait tab bar: the same tabs as the rail, as icon-over-label buttons along the bottom. */
+@Composable
+private fun CompactTabBar(tabs: List<Tab>, current: Tab, onSelect: (Tab) -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surface)
+            .padding(horizontal = 4.dp, vertical = 4.dp),
+    ) {
+        tabs.forEach { t ->
+            val selected = t == current
+            val tint = if (selected) MaterialTheme.colorScheme.primary
+            else MaterialTheme.colorScheme.onSurfaceVariant
+            Column(
+                Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable { onSelect(t) }
+                    .padding(vertical = 6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Icon(t.icon, contentDescription = null, tint = tint)
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    stringResource(t.labelRes),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = tint,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun NavRail(
+    tabs: List<Tab>,
+    current: Tab,
+    onSelect: (Tab) -> Unit,
+    onOpenSearch: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onOpenProfiles: () -> Unit,
+    onClearCache: () -> Unit,
+    activeProfileName: String,
+    modifier: Modifier = Modifier,
+) {
+    // Expand whenever focus is anywhere inside the rail; collapse back to icons when it leaves.
+    var expanded by remember { mutableStateOf(false) }
+    val width by animateDpAsState(
+        targetValue = if (expanded) RAIL_EXPANDED else RAIL_COLLAPSED,
+        animationSpec = androidx.compose.animation.core.snap(),
+        label = "railWidth",
+    )
+    val railScroll = rememberScrollState()
+
+    Column(
+        modifier
+            .width(width)
+            .fillMaxHeight()
+            .background(MaterialTheme.colorScheme.surface)
+            .focusGroup()
+            .onFocusChanged { expanded = it.hasFocus }
+            // Keep the rail clear of the screen edges. The system-bar inset covers phones/tablets;
+            // the larger bottom margin covers TV overscan, which the system reports nothing for.
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
+            .padding(top = 16.dp, bottom = 32.dp)
+            // The rail scrolls: with the Library tab added, a short screen, a large system font or
+            // TV overscan can push the list past the bottom, and a plain Column just clips whatever
+            // overflows — which is exactly how the bottom-pinned Settings item went missing. Scrolling
+            // means focusing Settings (d-pad down) always brings it into view.
+            .verticalScroll(railScroll),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        // Brand: the logo mark alone when collapsed, the mark + "OpenTV" wordmark when open. The
+        // name stays on purpose — it's what people search for.
+        Row(
+            Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Image(
+                painter = painterResource(R.drawable.ic_mm_logo),
+                contentDescription = "MM IPTV",
+                modifier = Modifier.size(34.dp),
+            )
+            if (expanded) {
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    androidx.compose.ui.text.buildAnnotatedString {
+                        pushStyle(androidx.compose.ui.text.SpanStyle(color = MaterialTheme.colorScheme.onSurface))
+                        append("MM ")
+                        pop()
+                        pushStyle(androidx.compose.ui.text.SpanStyle(color = MaterialTheme.colorScheme.primary))
+                        append("IPTV")
+                        pop()
+                    },
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Black,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+
+        // The tabs scroll when the screen is short; the actions at the bottom stay put. A
+        // phone in landscape is 411dp tall and the rail wants more than that, so without this
+        // the last item — Settings — falls off the bottom of the screen. Reaching the
+        // settings matters more than seeing every tab at once.
+        Column(
+            Modifier.weight(1f).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            tabs.forEach { t ->
+                RailItem(t.icon, stringResource(t.labelRes), expanded, current == t) { onSelect(t) }
+            }
+        }
+
+        // A gap before the utility items. Not weight(1f) — weight can't be measured inside a
+        // vertical scroll, and it was the mechanism that let Settings overflow off-screen.
+        Spacer(Modifier.height(24.dp))
+
+        RailItem(Icons.Filled.Search, stringResource(R.string.nav_search), expanded, false, onOpenSearch)
+        // MM IPTV: lo que se usa de vez en cuando va en un desplegable, para que el menú quede limpio
+        var more by remember { mutableStateOf(false) }
+        val refreshList = rememberRefreshList()
+        Box {
+            RailItem(Icons.Filled.MoreHoriz, stringResource(R.string.home_more), expanded || more, false) { more = true }
+            HomeMenu(
+                more, { more = false },
+                listOf(
+                    HomeEntry(stringResource(R.string.home_profiles) + ": " + activeProfileName, Icons.Filled.Person, AccentSettings, onOpenProfiles),
+                    HomeEntry(stringResource(R.string.refresh_list), Icons.Filled.Refresh, AccentRefresh, refreshList),
+                    HomeEntry(stringResource(R.string.clear_cache), Icons.Filled.DeleteSweep, AccentCache, onClearCache),
+                ),
+            )
+        }
+        RailItem(Icons.Filled.Settings, stringResource(R.string.nav_settings), expanded, false, onOpenSettings)
+    }
+}
+
+@Composable
+private fun RailItem(
+    icon: ImageVector,
+    label: String,
+    expanded: Boolean,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    var focused by remember { mutableStateOf(false) }
+    val bg = when {
+        focused -> MaterialTheme.colorScheme.primary
+        selected -> MaterialTheme.colorScheme.surfaceVariant
+        else -> MaterialTheme.colorScheme.surface
+    }
+    val tint = if (focused) MaterialTheme.colorScheme.onPrimary
+    else if (selected) MaterialTheme.colorScheme.onSurface
+    else MaterialTheme.colorScheme.onSurfaceVariant
+
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(bg)
+            .onFocusChanged { focused = it.isFocused }
+            // Focusable, or the rail is decoration on a television: a clickable row is not a
+            // focus target, so the arrows walked past every tab and Search and Settings could
+            // not be reached at all.
+            .clickable(onClick = onClick)
+            .focusable()
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, contentDescription = label, tint = tint)
+        if (expanded) {
+            Spacer(Modifier.width(14.dp))
+            Text(
+                label,
+                style = MaterialTheme.typography.titleMedium,
+                color = tint,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}

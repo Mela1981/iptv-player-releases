@@ -1,0 +1,550 @@
+/*
+ * MM IPTV para Windows. GPL-3.0-or-later (basado en OpenTV).
+ */
+package mm.iptv.desktop
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.AspectRatio
+import androidx.compose.material.icons.filled.Audiotrack
+import androidx.compose.material.icons.filled.Fullscreen
+import androidx.compose.material.icons.filled.FullscreenExit
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Replay10
+import androidx.compose.material.icons.filled.Forward10
+import androidx.compose.material.icons.filled.HighQuality
+import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarBorder
+import androidx.compose.material.icons.filled.Subtitles
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.awt.SwingPanel
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
+import uk.co.caprica.vlcj.player.base.MediaPlayer
+import uk.co.caprica.vlcj.player.base.MediaPlayerEventAdapter
+import uk.co.caprica.vlcj.player.component.EmbeddedMediaPlayerComponent
+import java.awt.event.KeyAdapter
+import java.awt.event.KeyEvent
+import java.awt.event.MouseAdapter
+import java.awt.event.MouseEvent
+import javax.swing.SwingUtilities
+
+/** Teclas del reproductor (vienen de la ventana o de la superficie de video). */
+enum class PlayerKey { UP, DOWN, LEFT, RIGHT, SPACE, ESC, FULLSCREEN, MUTE, LIST }
+
+/** El manejador activo de teclas del reproductor; Main.kt le pasa las teclas de la ventana. */
+object PlayerKeys {
+    @Volatile var handler: ((PlayerKey) -> Unit)? = null
+}
+
+@Composable
+fun PlayerScreen(state: AppState, req: PlayRequest) {
+    if (!Vlc.ensure()) {
+        MissingVlc(onBack = { state.playing = null })
+        return
+    }
+    val component = remember { EmbeddedMediaPlayerComponent() }
+    val player = remember { component.mediaPlayer() }
+
+    var current by remember { mutableStateOf(req) }
+    var isPlaying by remember { mutableStateOf(false) }
+    var buffering by remember { mutableStateOf(true) }
+    var failure by remember { mutableStateOf<String?>(null) }
+    var timeMs by remember { mutableLongStateOf(0L) }
+    var lengthMs by remember { mutableLongStateOf(0L) }
+    var volume by remember { mutableIntStateOf(Config.volume) }
+    var muted by remember { mutableStateOf(false) }
+    var controlsVisible by remember { mutableStateOf(true) }
+    var interaction by remember { mutableIntStateOf(0) }
+    var listOpen by remember { mutableStateOf(false) }
+    var retries by remember { mutableIntStateOf(0) }
+    var seekDrag by remember { mutableFloatStateOf(-1f) }
+    var pendingStart by remember { mutableStateOf<PlayRequest?>(null) }
+
+    fun start(r: PlayRequest) {
+        current = r
+        failure = null
+        buffering = true
+        timeMs = 0; lengthMs = 0
+        val cache = Config.int("buffer", 1500).let { if (r.isLive) it else maxOf(it, 3000) }
+        val opts = buildList {
+            add(":network-caching=$cache"); add(":http-reconnect")
+            if (Config.bool("swDecoder", false)) add(":avcodec-hw=none")
+        }.toTypedArray()
+        // VLC exige que la superficie del video ya esté en pantalla; si no, no se reproduce
+        if (!component.videoSurfaceComponent().isDisplayable) { pendingStart = r; return }
+        runCatching { player.media().play(r.url, *opts) }
+            .onFailure { failure = "No se pudo reproducir: ${it.message}" }
+        r.channelId?.let { Config.lastChannel = it }
+    }
+
+    fun zap(up: Boolean) {
+        val r = current
+        if (!r.isLive || r.queue.size < 2) return
+        val i = r.queue.indexOfFirst { it.id == r.channelId }.coerceAtLeast(0)
+        val dir = if (Config.bool("invertKeys", false)) !up else up
+        val next = r.queue[(i + if (dir) -1 else 1).mod(r.queue.size)]
+        retries = 0
+        state.recordChannel(next)
+        start(r.copy(title = next.display, url = next.url, channelId = next.id, logo = next.logo))
+    }
+
+    // Tamaño de la imagen: se vuelve a aplicar en cada canal, porque el recorte depende de su resolución
+    var aspect by remember { mutableIntStateOf(Config.int("aspect", 0)) }
+    LaunchedEffect(aspect, current.url, isPlaying) {
+        if (!isPlaying) return@LaunchedEffect
+        delay(300)
+        runCatching { applyAspect(player, aspect, component.videoSurfaceComponent()) }
+    }
+
+    fun togglePause() { if (player.status().isPlaying) player.controls().setPause(true) else player.controls().play() }
+
+    fun handle(k: PlayerKey) {
+        interaction++
+        when (k) {
+            PlayerKey.UP -> if (current.isLive) zap(true) else { volume = (volume + 10).coerceAtMost(150); player.audio().setVolume(volume) }
+            PlayerKey.DOWN -> if (current.isLive) zap(false) else { volume = (volume - 10).coerceAtLeast(0); player.audio().setVolume(volume) }
+            PlayerKey.LEFT -> if (!current.isLive) player.controls().skipTime(-10_000)
+            PlayerKey.RIGHT -> if (!current.isLive) player.controls().skipTime(10_000)
+            PlayerKey.SPACE -> togglePause()
+            PlayerKey.ESC -> when {
+                listOpen -> listOpen = false
+                state.fullscreen -> state.fullscreen = false
+                else -> state.playing = null
+            }
+            PlayerKey.FULLSCREEN -> state.fullscreen = !state.fullscreen
+            PlayerKey.MUTE -> { muted = !muted; player.audio().setMute(muted) }
+            PlayerKey.LIST -> if (current.isLive) listOpen = !listOpen
+        }
+    }
+
+    DisposableEffect(Unit) {
+        player.input().enableMouseInputHandling(false)
+        player.input().enableKeyInputHandling(false)
+        val ui: (() -> Unit) -> Unit = { block -> SwingUtilities.invokeLater { block() } }
+        player.events().addMediaPlayerEventListener(object : MediaPlayerEventAdapter() {
+            override fun playing(mediaPlayer: MediaPlayer) = ui {
+                isPlaying = true; buffering = false; failure = null
+                // Subtítulos apagados salvo que el usuario los active en Ajustes
+                if (!Config.bool("subtitles", false)) runCatching { mediaPlayer.subpictures().setTrack(-1) }
+            }
+            override fun paused(mediaPlayer: MediaPlayer) = ui { isPlaying = false }
+            override fun stopped(mediaPlayer: MediaPlayer) = ui { isPlaying = false }
+            override fun buffering(mediaPlayer: MediaPlayer, newCache: Float) = ui { buffering = newCache < 100f }
+            override fun timeChanged(mediaPlayer: MediaPlayer, newTime: Long) = ui { timeMs = newTime }
+            override fun lengthChanged(mediaPlayer: MediaPlayer, newLength: Long) = ui { lengthMs = newLength }
+            override fun finished(mediaPlayer: MediaPlayer) = ui {
+                isPlaying = false
+                // En vivo, si el canal se corta se vuelve a abrir solo (hasta 3 veces)
+                if (current.isLive && retries < 3) {
+                    retries++; start(current)
+                } else if (!current.isLive) {
+                    state.playing = null
+                }
+            }
+            override fun error(mediaPlayer: MediaPlayer) = ui {
+                if (current.isLive && retries < 3) {
+                    retries++; start(current)
+                } else {
+                    failure = "No se pudo reproducir. El canal puede estar fuera del aire."
+                }
+            }
+        })
+        val surface = component.videoSurfaceComponent()
+        surface.addMouseListener(object : MouseAdapter() {
+            override fun mouseClicked(e: MouseEvent) {
+                if (e.clickCount == 2) handle(PlayerKey.FULLSCREEN) else interaction++
+            }
+        })
+        surface.addMouseMotionListener(object : MouseAdapter() {
+            override fun mouseMoved(e: MouseEvent) { interaction++ }
+        })
+        surface.addKeyListener(object : KeyAdapter() {
+            override fun keyPressed(e: KeyEvent) {
+                awtKey(e.keyCode)?.let(::handle)
+            }
+        })
+        PlayerKeys.handler = { k -> handle(k) }
+        player.audio().setVolume(volume)
+        pendingStart = req
+        onDispose {
+            PlayerKeys.handler = null
+            current.resumeId?.let { id ->
+                val t = player.status().time(); val len = player.status().length()
+                Config.saveResume(id, if (len > 0 && t > len - 60_000) 0 else t)
+            }
+            Config.volume = volume
+            runCatching { player.controls().stop() }
+            runCatching { component.release() }
+            state.fullscreen = false
+        }
+    }
+
+    // Arranca en cuanto la superficie del video está en pantalla (la agrega SwingPanel)
+    LaunchedEffect(pendingStart) {
+        val r = pendingStart ?: return@LaunchedEffect
+        val surface = component.videoSurfaceComponent()
+        var waited = 0
+        while (!surface.isDisplayable && waited < 200) { delay(50); waited++ }
+        pendingStart = null
+        if (surface.isDisplayable) start(r) else failure = "No se pudo preparar la ventana del video."
+    }
+
+    // Retomar películas/episodios donde quedaron
+    LaunchedEffect(lengthMs > 0) {
+        val id = current.resumeId ?: return@LaunchedEffect
+        val pos = Config.resumePosition(id)
+        if (lengthMs > 0 && pos in 5_000 until lengthMs - 30_000) player.controls().setTime(pos)
+    }
+
+    // En vivo: si hay imagen pero no hay pista de audio durante 5 s, se reabre (máx. 3 veces)
+    LaunchedEffect(current.url, isPlaying) {
+        if (!current.isLive || !isPlaying) return@LaunchedEffect
+        delay(5_000)
+        if (player.status().isPlaying && player.audio().trackCount() <= 0 && retries < 3) { retries++; start(current) }
+    }
+
+    // Controles: se ocultan a los 4 s sin mover el mouse (solo en pantalla completa)
+    LaunchedEffect(interaction, state.fullscreen) {
+        controlsVisible = true
+        if (state.fullscreen) { delay(4_000); controlsVisible = false }
+    }
+
+
+    // La lista de canales se cierra sola a los 30 s sin usarla
+    var listUse by remember { mutableIntStateOf(0) }
+    LaunchedEffect(listOpen, interaction, listUse) {
+        if (listOpen) { delay(30_000); listOpen = false }
+    }
+
+    Column(Modifier.fillMaxSize().background(Color.Black)) {
+        Row(Modifier.weight(1f).fillMaxWidth()) {
+            Box(Modifier.weight(1f).fillMaxHeight().background(Color.Black)) {
+                SwingPanel(background = Color.Black, factory = { component }, modifier = Modifier.fillMaxSize())
+            }
+            if (listOpen && current.isLive) Box(
+                Modifier.pointerInput(Unit) {
+                    awaitPointerEventScope { while (true) { awaitPointerEvent(PointerEventPass.Initial); listUse++ } }
+                },
+            ) {
+                ChannelSidePanel(
+                    state = state,
+                    queue = current.queue,
+                    currentId = current.channelId,
+                    onPick = { ch -> retries = 0; state.recordChannel(ch); start(current.copy(title = ch.display, url = ch.url, channelId = ch.id, logo = ch.logo)) },
+                    onClose = { listOpen = false },
+                )
+            }
+        }
+        if (controlsVisible || !state.fullscreen) {
+            ControlsBar(
+                state = state,
+                req = current,
+                isPlaying = isPlaying,
+                status = failure ?: if (buffering) "Cargando…" else null,
+                timeMs = if (seekDrag >= 0) (seekDrag * lengthMs).toLong() else timeMs,
+                lengthMs = lengthMs,
+                volume = volume,
+                muted = muted,
+                player = player,
+                aspect = aspect,
+                onAspect = { aspect = it; Config.setInt("aspect", it) },
+                onBack = { state.playing = null },
+                onToggle = ::togglePause,
+                onZap = ::zap,
+                onSeekDrag = { seekDrag = it; interaction++ },
+                onSeekEnd = { if (seekDrag >= 0 && lengthMs > 0) player.controls().setTime((seekDrag * lengthMs).toLong()); seekDrag = -1f },
+                onVolume = { volume = it; player.audio().setVolume(it); if (muted) { muted = false; player.audio().setMute(false) } },
+                onMute = { handle(PlayerKey.MUTE) },
+                onList = { handle(PlayerKey.LIST) },
+                onFullscreen = { handle(PlayerKey.FULLSCREEN) },
+                onQuality = { url -> retries = 0; start(current.copy(url = url)) },
+            )
+        }
+    }
+}
+
+private fun applyAspect(player: MediaPlayer, mode: Int, surface: java.awt.Component) {
+    val video = player.video()
+    video.setAspectRatio(when (mode) {
+        1 -> "16:9"; 2 -> "4:3"; 3 -> "21:9"
+        4 -> "${surface.width.coerceAtLeast(1)}:${surface.height.coerceAtLeast(1)}"
+        else -> null
+    })
+    val size = video.videoDimension()
+    video.setCropGeometry(if (mode in 101..200 && size != null) {
+        val w = size.width * 100 / mode; val h = size.height * 100 / mode
+        "${w}x$h+${(size.width - w) / 2}+${(size.height - h) / 2}"
+    } else null)
+}
+
+fun awtKey(code: Int): PlayerKey? = when (code) {
+    KeyEvent.VK_UP, KeyEvent.VK_PAGE_UP -> PlayerKey.UP
+    KeyEvent.VK_DOWN, KeyEvent.VK_PAGE_DOWN -> PlayerKey.DOWN
+    KeyEvent.VK_LEFT -> PlayerKey.LEFT
+    KeyEvent.VK_RIGHT -> PlayerKey.RIGHT
+    KeyEvent.VK_SPACE -> PlayerKey.SPACE
+    KeyEvent.VK_ESCAPE, KeyEvent.VK_BACK_SPACE -> PlayerKey.ESC
+    KeyEvent.VK_F, KeyEvent.VK_F11 -> PlayerKey.FULLSCREEN
+    KeyEvent.VK_M -> PlayerKey.MUTE
+    KeyEvent.VK_L, KeyEvent.VK_ENTER -> PlayerKey.LIST
+    else -> null
+}
+
+private fun fmt(ms: Long): String {
+    val s = (ms / 1000).coerceAtLeast(0)
+    val h = s / 3600; val m = (s % 3600) / 60; val sec = s % 60
+    return if (h > 0) "%d:%02d:%02d".format(h, m, sec) else "%02d:%02d".format(m, sec)
+}
+
+@Composable
+private fun ControlsBar(
+    state: AppState,
+    req: PlayRequest,
+    isPlaying: Boolean,
+    status: String?,
+    timeMs: Long,
+    lengthMs: Long,
+    volume: Int,
+    muted: Boolean,
+    player: MediaPlayer,
+    aspect: Int,
+    onAspect: (Int) -> Unit,
+    onBack: () -> Unit,
+    onToggle: () -> Unit,
+    onZap: (Boolean) -> Unit,
+    onSeekDrag: (Float) -> Unit,
+    onSeekEnd: () -> Unit,
+    onVolume: (Int) -> Unit,
+    onMute: () -> Unit,
+    onList: () -> Unit,
+    onFullscreen: () -> Unit,
+    onQuality: (String) -> Unit,
+) {
+    val chNow = req.queue.firstOrNull { it.id == req.channelId }
+    val tNow = System.currentTimeMillis()
+    val now = chNow?.let { state.programsFor(it) }?.firstOrNull { it.start <= tNow && it.end > tNow }
+    Column(Modifier.fillMaxWidth().background(Brand.Surface).padding(horizontal = 16.dp, vertical = 10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Volver", tint = Brand.Text) }
+            Column(Modifier.weight(1f).padding(start = 4.dp)) {
+                Text(req.title, color = Brand.Text, fontWeight = FontWeight.Bold, fontSize = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val sub = status ?: now?.title
+                if (sub != null) Text(sub, color = if (status != null) Brand.Muted else Brand.Red, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            if (req.isLive) {
+                Text("EN VIVO", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.background(Brand.Red, Brand.Small).padding(horizontal = 8.dp, vertical = 3.dp))
+            }
+        }
+        if (!req.isLive && lengthMs > 0) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(fmt(timeMs), color = Brand.Muted, fontSize = 12.sp)
+                Slider(
+                    value = (timeMs.toFloat() / lengthMs).coerceIn(0f, 1f),
+                    onValueChange = onSeekDrag,
+                    onValueChangeFinished = onSeekEnd,
+                    colors = SliderDefaults.colors(thumbColor = Brand.Red, activeTrackColor = Brand.Red),
+                    modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
+                )
+                Text(fmt(lengthMs), color = Brand.Muted, fontSize = 12.sp)
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (req.isLive) CtlButton(Icons.Filled.KeyboardArrowUp, "Canal +") { onZap(true) }
+            else CtlButton(Icons.Filled.Replay10, "−10 s") { player.controls().skipTime(-10_000) }
+            CtlButton(if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, if (isPlaying) "Pausa" else "Reproducir", primary = true, onClick = onToggle)
+            if (req.isLive) CtlButton(Icons.Filled.KeyboardArrowDown, "Canal −") { onZap(false) }
+            else CtlButton(Icons.Filled.Forward10, "+10 s") { player.controls().skipTime(10_000) }
+            if (req.isLive && req.queue.isNotEmpty()) CtlButton(Icons.AutoMirrored.Filled.List, "Canales", onClick = onList)
+            req.channelId?.let { id ->
+                val fav = id in state.favorites
+                CtlButton(if (fav) Icons.Filled.Star else Icons.Filled.StarBorder, "Favorito") { state.toggleFavorite(id) }
+            }
+            var copied by remember { mutableStateOf(false) }
+            CtlButton(Icons.Filled.Link, if (copied) "¡Copiado!" else "Copiar link") {
+                runCatching {
+                    java.awt.Toolkit.getDefaultToolkit().systemClipboard.setContents(java.awt.datatransfer.StringSelection(req.url), null)
+                    copied = true
+                }
+            }
+            LaunchedEffect(copied) { if (copied) { delay(2_000); copied = false } }
+            if (chNow != null && chNow.variants.size > 1) {
+                TrackMenu(Icons.Filled.HighQuality, "Calidad",
+                    items = { chNow.variants.mapIndexed { i, v -> i to Names.qualityLabel(v.name) + " · " + v.name } },
+                    selected = { chNow.variants.indexOfFirst { it.url == req.url } },
+                    onSelect = { i -> chNow.variants.getOrNull(i)?.let { v -> onQuality(v.url) } })
+            }
+            TrackMenu(Icons.Filled.Audiotrack, "Audio",
+                items = { runCatching { player.audio().trackDescriptions().map { it.id() to it.description() } }.getOrDefault(emptyList()) },
+                selected = { runCatching { player.audio().track() }.getOrDefault(-1) },
+                onSelect = { runCatching { player.audio().setTrack(it) } })
+            TrackMenu(Icons.Filled.Subtitles, "Subtítulos",
+                items = { runCatching { player.subpictures().trackDescriptions().map { it.id() to it.description() } }.getOrDefault(emptyList()) },
+                selected = { runCatching { player.subpictures().track() }.getOrDefault(-1) },
+                onSelect = { runCatching { player.subpictures().setTrack(it) } })
+            TrackMenu(Icons.Filled.AspectRatio, "Aspecto",
+                items = { listOf(0 to "Original", 4 to "Estirar a la pantalla", 105 to "Zoom 105 %", 110 to "Zoom 110 %", 115 to "Zoom 115 %",
+                    125 to "Zoom 125 %", 133 to "Zoom 133 % (cine)", 1 to "Forzar 16:9", 2 to "Forzar 4:3", 3 to "Forzar 21:9") },
+                selected = { aspect },
+                onSelect = onAspect)
+            Spacer(Modifier.weight(1f))
+            IconButton(onClick = onMute) {
+                Icon(if (muted || volume == 0) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp, "Silenciar", tint = Brand.Text)
+            }
+            Slider(
+                value = volume.toFloat(), onValueChange = { onVolume(it.toInt()) }, valueRange = 0f..150f,
+                colors = SliderDefaults.colors(thumbColor = Brand.Red, activeTrackColor = Brand.Red),
+                modifier = Modifier.width(140.dp),
+            )
+            IconButton(onClick = onFullscreen) {
+                Icon(if (state.fullscreen) Icons.Filled.FullscreenExit else Icons.Filled.Fullscreen, "Pantalla completa", tint = Brand.Text)
+            }
+        }
+    }
+}
+
+@Composable
+private fun CtlButton(icon: ImageVector, label: String, primary: Boolean = false, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .background(if (primary) Brand.Red else Brand.Card, Brand.Small)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, label, tint = Color.White, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(label, color = Color.White, fontSize = 13.sp)
+    }
+}
+
+@Composable
+private fun TrackMenu(
+    icon: ImageVector,
+    label: String,
+    items: () -> List<Pair<Int, String>>,
+    selected: () -> Int,
+    onSelect: (Int) -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    var list by remember { mutableStateOf<List<Pair<Int, String>>>(emptyList()) }
+    var sel by remember { mutableIntStateOf(-1) }
+    Box {
+        CtlButton(icon, label) { list = items(); sel = selected(); open = true }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            if (list.isEmpty()) DropdownMenuItem(text = { Text("No hay opciones") }, onClick = { open = false })
+            list.forEach { (id, name) ->
+                DropdownMenuItem(
+                    text = { Text((if (id == sel) "✓ " else "   ") + name.ifBlank { "Pista $id" }) },
+                    onClick = { onSelect(id); open = false },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChannelSidePanel(
+    state: AppState,
+    queue: List<Channel>,
+    currentId: String?,
+    onPick: (Channel) -> Unit,
+    onClose: () -> Unit,
+) {
+    val listState = rememberLazyListState()
+    LaunchedEffect(Unit) {
+        val i = queue.indexOfFirst { it.id == currentId }
+        if (i > 2) listState.scrollToItem(i - 2)
+    }
+    Column(Modifier.width(360.dp).fillMaxHeight().background(Brand.Surface)) {
+        Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Canales", color = Brand.Text, fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.weight(1f))
+            Text("Cerrar", color = Brand.Red, modifier = Modifier.clickable(onClick = onClose).padding(6.dp))
+        }
+        LazyColumn(state = listState) {
+            itemsIndexed(queue, key = { _, c -> c.id }) { _, ch ->
+                val tn = System.currentTimeMillis()
+                val now = state.programsFor(ch).firstOrNull { it.start <= tn && it.end > tn }
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .background(if (ch.id == currentId) Brand.RedDark else Color.Transparent)
+                        .clickable { onPick(ch) }
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(ch.number.toString(), color = Brand.Muted, fontSize = 12.sp, modifier = Modifier.width(44.dp))
+                    RemoteImage(ch.logo, ch.display, Modifier.size(width = 48.dp, height = 32.dp))
+                    Column(Modifier.padding(start = 10.dp)) {
+                        Text(ch.display, color = Brand.Text, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (now != null) Text(now.title, color = Brand.Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MissingVlc(onBack: () -> Unit) {
+    Column(Modifier.fillMaxSize().background(Brand.Black).padding(48.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text("Falta el motor de video", color = Brand.Text, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(12.dp))
+        Text("Esta copia de MM IPTV no trae VLC. Instala VLC de 64 bits desde videolan.org y vuelve a intentar.", color = Brand.Muted)
+        Spacer(Modifier.height(20.dp))
+        Row {
+            Text("Descargar VLC", color = Brand.Red, modifier = Modifier.clickable { Updates.openInBrowser("https://www.videolan.org/vlc/") }.padding(10.dp))
+            Text("Volver", color = Brand.Text, modifier = Modifier.clickable(onClick = onBack).padding(10.dp))
+        }
+    }
+}

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Logo MM IPTV: televisor con antena y la M, sobre negro -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path
+        android:fillColor="#0B0B0D"
+        android:pathData="M11,0H37A11,11 0,0 1,48 11V37A11,11 0,0 1,37 48H11A11,11 0,0 1,0 37V11A11,11 0,0 1,11 0Z" />
+    <group
+        android:scaleX="0.112"
+        android:scaleY="0.112"
+        android:translateX="-4.672"
+        android:translateY="-5.064">
+        <path
+            android:pathData="M186,104L256,184L326,104"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="26"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M136,184H376A44,44 0,0 1,420 228V370A44,44 0,0 1,376 414H136A44,44 0,0 1,92 370V228A44,44 0,0 1,136 184Z"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="28" />
+        <path
+            android:pathData="M180,354V244L256,316L332,244V354"
+            android:strokeColor="#E10600"
+            android:strokeWidth="42"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+    </group>
+</vector>

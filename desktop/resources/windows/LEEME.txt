@@ -1,0 +1,1 @@
+# Aquí el workflow de GitHub pone VLC (libvlc + plugins) antes de empaquetar.

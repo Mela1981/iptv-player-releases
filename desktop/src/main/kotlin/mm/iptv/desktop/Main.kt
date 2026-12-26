@@ -1,0 +1,97 @@
+/*
+ * MM IPTV para Windows. GPL-3.0-or-later (basado en OpenTV).
+ */
+package mm.iptv.desktop
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.WindowPlacement
+import androidx.compose.ui.window.application
+import androidx.compose.ui.window.rememberWindowState
+
+fun main() {
+    // Menús y diálogos en ventanas propias: así se ven encima del video de VLC.
+    System.setProperty("compose.layers.type", "WINDOW")
+    Licencia.evaluar()
+    application {
+        val state = remember { AppState() }
+        val windowState = rememberWindowState(size = DpSize(1366.dp, 820.dp))
+        LaunchedEffect(Unit) { state.start() }
+        LaunchedEffect(Unit) { while (true) { Licencia.evaluar(); kotlinx.coroutines.delay(60_000L) } }
+        LaunchedEffect(state.fullscreen) {
+            windowState.placement = if (state.fullscreen) WindowPlacement.Fullscreen else WindowPlacement.Floating
+        }
+        Window(
+            onCloseRequest = ::exitApplication,
+            state = windowState,
+            title = "MM IPTV",
+            icon = painterResource("mm.png"),
+            onKeyEvent = { e ->
+                val handler = PlayerKeys.handler
+                if (handler == null || e.type != KeyEventType.KeyDown) {
+                    false
+                } else {
+                    val k = when (e.key) {
+                        Key.DirectionUp, Key.PageUp -> PlayerKey.UP
+                        Key.DirectionDown, Key.PageDown -> PlayerKey.DOWN
+                        Key.DirectionLeft -> PlayerKey.LEFT
+                        Key.DirectionRight -> PlayerKey.RIGHT
+                        Key.Spacebar -> PlayerKey.SPACE
+                        Key.Escape -> PlayerKey.ESC
+                        Key.F, Key.F11 -> PlayerKey.FULLSCREEN
+                        Key.M -> PlayerKey.MUTE
+                        Key.L -> PlayerKey.LIST
+                        else -> null
+                    }
+                    if (k != null) handler(k)
+                    k != null
+                }
+            },
+        ) {
+            MmTheme {
+                val playing = state.playing
+                val scale = state.settingsVersion.let { Config.int("uiScale", 100) } / 100f
+                val base = androidx.compose.ui.platform.LocalDensity.current
+                androidx.compose.runtime.CompositionLocalProvider(
+                    androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(base.density * scale, base.fontScale),
+                ) {
+                when {
+                    // Pide la licencia sin cortar lo que se está viendo
+                    Licencia.bloqueada && playing == null -> Box(
+                        Modifier.fillMaxSize().background(Brand.Black).padding(top = 24.dp),
+                    ) { LicenciaPage(pedir = true) }
+                    !state.hasSources -> LoginScreen(state)
+                    state.showProfilePicker -> ProfilePicker(state)
+                    playing != null -> PlayerScreen(state, playing)
+                    else -> MainScreen(state)
+                }
+                }
+                LicenciaAviso { state.playing = null; state.fullscreen = false; state.showProfilePicker = false; state.tab = Tab.SETTINGS; state.abrirLicencia = true }
+                state.blockedMessage?.let { msg ->
+                    AlertDialog(
+                        onDismissRequest = { state.blockedMessage = null },
+                        title = { Text("MM IPTV") },
+                        text = { Text(msg) },
+                        confirmButton = { TextButton(onClick = { state.blockedMessage = null }) { Text("OK") } },
+                    )
+                }
+            }
+        }
+    }
+}

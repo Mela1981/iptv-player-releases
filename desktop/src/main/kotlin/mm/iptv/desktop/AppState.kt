@@ -1,0 +1,361 @@
+/*
+ * MM IPTV para Windows. GPL-3.0-or-later (basado en OpenTV).
+ */
+package mm.iptv.desktop
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+
+/** Pestañas, en el mismo orden que la app Android. */
+enum class Tab(val label: String) {
+    HOME("Inicio"), LIVE("TV en vivo"), GUIDE("Guía de TV"), MY_VIEW("Mi vista"), MOVIES("Películas"), SERIES("Series"), LIBRARY("Biblioteca"),
+    SEARCH("Buscar"), SETTINGS("Ajustes"),
+}
+
+/** Lo que se está reproduciendo. [queue] permite cambiar de canal con las flechas. */
+data class PlayRequest(
+    val title: String,
+    val url: String,
+    val isLive: Boolean,
+    val resumeId: String? = null,
+    val queue: List<Channel> = emptyList(),
+    val channelId: String? = null,
+    val logo: String? = null,
+)
+
+class AppState {
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
+    var sources by mutableStateOf(Config.sources)
+        private set
+    val hasSources get() = sources.isNotEmpty()
+    var tab by mutableStateOf(Tab.HOME)
+    /** Abrir Ajustes directamente en Licencia. */
+    var abrirLicencia by mutableStateOf(false)
+    var playing by mutableStateOf<PlayRequest?>(null)
+    var fullscreen by mutableStateOf(false)
+    var status by mutableStateOf<String?>(null)
+    var blockedMessage by mutableStateOf<String?>(null)
+    var updateAvailable by mutableStateOf<Updates.Release?>(null)
+    var profileId by mutableStateOf(Config.currentProfile)
+        private set
+    var showProfilePicker by mutableStateOf(Config.profiles.size > 1 || Config.profiles.any { it.pin.isNotBlank() })
+    /** Cambia cada vez que se toca algo de los ajustes: las listas se vuelven a filtrar. */
+    var settingsVersion by mutableIntStateOf(0)
+        private set
+
+    var accounts by mutableStateOf<Map<String, AccountInfo?>>(emptyMap())
+    private var rawCategories by mutableStateOf<List<Category>>(emptyList())
+    private var rawChannels by mutableStateOf<List<Channel>>(emptyList())
+    var movieCategoriesRaw by mutableStateOf<List<Category>>(emptyList())
+    var movies by mutableStateOf<List<Movie>>(emptyList())
+    var seriesCategoriesRaw by mutableStateOf<List<Category>>(emptyList())
+    var series by mutableStateOf<List<Series>>(emptyList())
+    var loadingLive by mutableStateOf(false)
+    var loadingVod by mutableStateOf(false)
+    var favorites by mutableStateOf(Config.favorites)
+    var favoriteMovies by mutableStateOf(Config.favoriteMovies)
+    var favoriteSeries by mutableStateOf(Config.favoriteSeries)
+    var history by mutableStateOf(Config.history())
+    var epgVersion by mutableIntStateOf(0)
+        private set
+    /** Categorías bloqueadas que ya se desbloquearon con el PIN en esta sesión. */
+    var unlocked by mutableStateOf<Set<String>>(emptySet())
+
+    /** Guía corta del proveedor por canal: id → programas. */
+    val shortEpg = mutableStateMapOf<String, List<Program>>()
+    private val epgRequested = HashSet<String>()
+    private val epgGate = Semaphore(4)
+
+    val enabledSources get() = sources.filter { it.enabled }
+    fun catalogFor(sourceId: String): Catalog? = sources.firstOrNull { it.id == sourceId }?.let(::Catalog)
+    val anyXtream get() = enabledSources.any { it.type == SourceType.XTREAM }
+
+    // ---------------- Listas filtradas ----------------
+
+    val mergedMode get() = Config.str("playlistMode", "merged") != "original"
+
+    private var chCacheRaw: List<Channel>? = null
+    private var chCacheVersion = -1
+    private var chCache: List<Channel> = emptyList()
+
+    /** Canales a mostrar: sin ocultos, y en modo "unida" con las calidades juntas. Se recalcula solo si algo cambió. */
+    val channels: List<Channel>
+        get() {
+            val v = settingsVersion
+            val raw = rawChannels
+            if (raw === chCacheRaw && v == chCacheVersion) return chCache
+            val hidden = Config.hiddenChannels
+            val hiddenCats = Config.hiddenCategories(Kind.LIVE)
+            val adult = adultCategoryIds()
+            val visible = raw.filter { it.id !in hidden && it.categoryId !in hiddenCats && it.categoryId !in adult }
+            val result = if (!mergedMode) visible else {
+                val groups = LinkedHashMap<String, MutableList<Channel>>()
+                for (c in visible) groups.getOrPut(c.sourceId + "|" + c.categoryId + "|" + Names.key(c.name).ifBlank { c.id }) { ArrayList() }.add(c)
+                groups.values.map { list ->
+                    val best = list.maxByOrNull { Names.qualityRank(it.name) } ?: list.first()
+                    best.copy(display = Names.clean(best.name), variants = list.sortedByDescending { Names.qualityRank(it.name) }, number = list.first().number)
+                }
+            }
+            chCacheRaw = raw; chCacheVersion = v; chCache = result
+            return result
+        }
+
+    /** Todos los canales tal como vienen (incluye ocultos), para Ajustes → Canales. */
+    fun rawChannelList(): List<Channel> = rawChannels
+
+    fun liveCategories(): List<Category> = ordered(Kind.LIVE, rawCategories)
+    fun movieCategories(): List<Category> = ordered(Kind.MOVIES, movieCategoriesRaw)
+    fun seriesCategories(): List<Category> = ordered(Kind.SERIES, seriesCategoriesRaw)
+    fun allCategories(kind: Kind): List<Category> = when (kind) { Kind.LIVE -> rawCategories; Kind.MOVIES -> movieCategoriesRaw; Kind.SERIES -> seriesCategoriesRaw }
+
+    private fun ordered(kind: Kind, list: List<Category>): List<Category> {
+        settingsVersion
+        val hidden = Config.hiddenCategories(kind)
+        val order = Config.categoryOrder(kind).withIndex().associate { it.value to it.index }
+        val adult = adultCategoryIds()
+        return list.filter { it.id !in hidden && it.id !in adult }
+            .withIndex().sortedBy { (i, c) -> order[c.id] ?: (100_000 + i) }.map { it.value }
+    }
+
+    val visibleMovies: List<Movie> get() {
+        settingsVersion
+        val hidden = Config.hiddenCategories(Kind.MOVIES)
+        val adult = adultCategoryIds()
+        return movies.filter { it.categoryId !in hidden && it.categoryId !in adult }
+    }
+    val visibleSeries: List<Series> get() {
+        settingsVersion
+        val hidden = Config.hiddenCategories(Kind.SERIES)
+        val adult = adultCategoryIds()
+        return series.filter { it.categoryId !in hidden && it.categoryId !in adult }
+    }
+
+    // ---------------- Control parental ----------------
+
+    private val adultWords = Regex("""\b(adult|adultos|xxx|\+18|18\+|porn|hot)\b""", RegexOption.IGNORE_CASE)
+
+    /** Con "ocultar adultos" activo, las categorías para adultos no aparecen en ninguna parte. */
+    private fun adultCategoryIds(): Set<String> {
+        if (!Config.bool("hideAdult", false)) return emptySet()
+        return (rawCategories + movieCategoriesRaw + seriesCategoriesRaw).filter { adultWords.containsMatchIn(it.name) }.map { it.id }.toSet()
+    }
+
+    fun isLocked(categoryId: String): Boolean =
+        Config.parentalPin.isNotBlank() && categoryId in Config.lockedCategories && categoryId !in unlocked
+
+    // ---------------- Arranque ----------------
+
+    fun start() {
+        scope.launch {
+            Licencia.revisar(alAbrir = true)
+            // Por si el programa queda abierto varios días
+            while (true) { kotlinx.coroutines.delay(12 * 3_600_000L); Licencia.revisar() }
+        }
+        if (hasSources) refreshLive()
+        loadEpg(false)
+        scope.launch { updateAvailable = withContext(Dispatchers.IO) { Updates.check() } }
+        if (Config.bool("resumeLast", false)) {
+            scope.launch {
+                kotlinx.coroutines.delay(4_000)
+                channels.firstOrNull { it.id == Config.lastChannel }?.let { playChannel(it, channels.filter { c -> c.categoryId == it.categoryId }) }
+            }
+        }
+    }
+
+    fun touchSettings() { settingsVersion++ }
+
+    // ---------------- Proveedores ----------------
+
+    fun addSource(src: SourceConfig) {
+        if (sources.any { it.enabled && it.id != src.id } && !Licencia.permite("Varias listas")) return
+        sources = sources.filter { it.id != src.id } + src
+        Config.sources = sources
+        tab = Tab.HOME
+        refreshAll()
+    }
+
+    fun updateSource(src: SourceConfig) {
+        sources = sources.map { if (it.id == src.id) src else it }
+        Config.sources = sources
+        refreshAll()
+    }
+
+    /** Enciende o apaga un proveedor. La versión gratis usa una lista a la vez. */
+    fun setSourceEnabled(src: SourceConfig, enabled: Boolean) {
+        if (enabled && sources.any { it.enabled && it.id != src.id } && !Licencia.permite("Varias listas")) return
+        updateSource(src.copy(enabled = enabled))
+    }
+
+    fun removeSource(id: String) {
+        sources = sources.filter { it.id != id }
+        Config.sources = sources
+        if (sources.isEmpty()) { playing = null; rawChannels = emptyList(); rawCategories = emptyList(); movies = emptyList(); series = emptyList() }
+        else refreshAll()
+    }
+
+    // ---------------- Carga ----------------
+
+    fun refreshLive() {
+        val list = enabledSources
+        if (list.isEmpty()) { rawChannels = emptyList(); rawCategories = emptyList(); return }
+        loadingLive = true
+        status = "Cargando canales…"
+        scope.launch {
+            try {
+                val results = withContext(Dispatchers.IO) {
+                    list.map { src ->
+                        async {
+                            val c = Catalog(src)
+                            Triple(src.id to runCatching { c.account() }.getOrNull(), runCatching { c.liveCategories() }.getOrDefault(emptyList()), runCatching { c.liveChannels() }.getOrDefault(emptyList()))
+                        }
+                    }.awaitAll()
+                }
+                accounts = results.associate { it.first }
+                rawCategories = results.flatMap { it.second }
+                rawChannels = results.flatMap { it.third }
+                status = if (rawChannels.isEmpty()) "Tus listas no trajeron canales. Revisa Ajustes → Proveedores." else null
+            } catch (e: Exception) {
+                status = "No se pudo cargar la lista: ${e.message}"
+            } finally {
+                loadingLive = false
+            }
+        }
+    }
+
+    fun ensureVod() {
+        if (movies.isNotEmpty() || series.isNotEmpty() || loadingVod) return
+        refreshVod()
+    }
+
+    fun refreshVod() {
+        val list = enabledSources.filter { it.type == SourceType.XTREAM }
+        if (list.isEmpty()) return
+        loadingVod = true
+        scope.launch {
+            try {
+                val res = withContext(Dispatchers.IO) {
+                    list.map { src ->
+                        async {
+                            val c = Catalog(src)
+                            listOf(c.movieCategories(), c.movies(), c.seriesCategories(), c.series())
+                        }
+                    }.awaitAll()
+                }
+                @Suppress("UNCHECKED_CAST")
+                run {
+                    movieCategoriesRaw = res.flatMap { it[0] as List<Category> }
+                    movies = res.flatMap { it[1] as List<Movie> }
+                    seriesCategoriesRaw = res.flatMap { it[2] as List<Category> }
+                    series = res.flatMap { it[3] as List<Series> }
+                }
+            } finally {
+                loadingVod = false
+            }
+        }
+    }
+
+    /** Recarga todo: canales, películas, series y la guía. */
+    fun refreshAll() {
+        shortEpg.clear(); epgRequested.clear()
+        refreshLive()
+        if (movies.isNotEmpty() || series.isNotEmpty()) { movies = emptyList(); series = emptyList(); refreshVod() }
+        loadEpg(true)
+    }
+
+    fun loadEpg(force: Boolean) {
+        val feeds = Config.epgFeeds
+        if (feeds.isEmpty()) return
+        scope.launch {
+            withContext(Dispatchers.IO) { Epg.load(feeds, force) }
+            epgVersion++
+        }
+    }
+
+    // ---------------- Guía ----------------
+
+    /** Programas de un canal: guía gratuita si calza; si no, la guía corta del proveedor. */
+    fun programsFor(ch: Channel): List<Program> {
+        epgVersion
+        Epg.programsFor(ch.name)?.let { return it }
+        shortEpg[ch.id]?.let { return it }
+        if (Config.bool("providerEpg", true)) requestShortEpg(ch)
+        return emptyList()
+    }
+
+    private fun requestShortEpg(ch: Channel) {
+        val src = sources.firstOrNull { it.id == ch.sourceId } ?: return
+        if (src.type != SourceType.XTREAM || !epgRequested.add(ch.id)) return
+        scope.launch {
+            val list = withContext(Dispatchers.IO) { epgGate.withPermit { Catalog(src).shortEpg(ch.streamId) } }
+            shortEpg[ch.id] = list
+        }
+    }
+
+    // ---------------- Perfiles ----------------
+
+    fun switchProfile(id: String) {
+        // Al primer perfil siempre se puede volver
+        if (id != Config.profiles.firstOrNull()?.id && id != profileId && !Licencia.permite("Perfiles")) return
+        Config.currentProfile = id
+        profileId = id
+        favorites = Config.favorites
+        favoriteMovies = Config.favoriteMovies
+        favoriteSeries = Config.favoriteSeries
+        history = Config.history()
+        unlocked = emptySet()
+        showProfilePicker = false
+    }
+
+    // ---------------- Favoritos e historial ----------------
+
+    // Quitar un favorito siempre se puede
+    fun toggleFavorite(id: String) { if (id !in favorites && !Licencia.permite("Favoritos")) return; favorites = if (id in favorites) favorites - id else favorites + id; Config.favorites = favorites }
+    fun toggleFavoriteMovie(id: String) { if (id !in favoriteMovies && !Licencia.permite("Favoritos")) return; favoriteMovies = if (id in favoriteMovies) favoriteMovies - id else favoriteMovies + id; Config.favoriteMovies = favoriteMovies }
+    fun toggleFavoriteSeries(id: String) { if (id !in favoriteSeries && !Licencia.permite("Favoritos")) return; favoriteSeries = if (id in favoriteSeries) favoriteSeries - id else favoriteSeries + id; Config.favoriteSeries = favoriteSeries }
+
+    fun play(req: PlayRequest, historyEntry: JSONObject? = null) {
+        req.channelId?.let { Config.lastChannel = it }
+        historyEntry?.let { Config.addHistory(it); history = Config.history() }
+        playing = req
+    }
+
+    fun playChannel(ch: Channel, queue: List<Channel>) {
+        play(
+            PlayRequest(ch.display, ch.url, isLive = true, queue = queue, channelId = ch.id, logo = ch.logo),
+            JSONObject().put("key", "ch:" + ch.id).put("type", "channel").put("id", ch.id).put("title", ch.display).put("logo", ch.logo ?: ""),
+        )
+    }
+
+    fun playMovie(m: Movie) = play(
+        PlayRequest(m.name, m.url, isLive = false, resumeId = "mv:${m.id}", logo = m.poster),
+        JSONObject().put("key", "mv:" + m.id).put("type", "movie").put("id", m.id).put("title", m.name).put("logo", m.poster ?: ""),
+    )
+
+    fun playEpisode(s: Series, e: Episode) = play(
+        PlayRequest("${s.name} · T${e.season} E${e.number}", e.url, isLive = false, resumeId = "ep:${e.id}", logo = s.cover),
+        JSONObject().put("key", "se:" + s.id).put("type", "series").put("id", s.id).put("title", "${s.name} · T${e.season} E${e.number}").put("logo", s.cover ?: ""),
+    )
+
+    /** Cambio de canal dentro del reproductor: guarda último canal e historial sin reabrir el reproductor. */
+    fun recordChannel(ch: Channel) {
+        Config.lastChannel = ch.id
+        Config.addHistory(JSONObject().put("key", "ch:" + ch.id).put("type", "channel").put("id", ch.id).put("title", ch.display).put("logo", ch.logo ?: ""))
+        history = Config.history()
+    }
+
+    fun clearHistory() { Config.clearHistory(); history = emptyList() }
+}

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ícono MM IPTV: televisor con antena y la M; cabe en el círculo seguro de 66dp -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="0.138"
+        android:scaleY="0.138"
+        android:translateX="18.672"
+        android:translateY="18.189">
+        <path
+            android:pathData="M186,104L256,184L326,104"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="26"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M136,184H376A44,44 0,0 1,420 228V370A44,44 0,0 1,376 414H136A44,44 0,0 1,92 370V228A44,44 0,0 1,136 184Z"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="28" />
+        <path
+            android:pathData="M180,354V244L256,316L332,244V354"
+            android:strokeColor="#E10600"
+            android:strokeWidth="42"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+    </group>
+</vector>
