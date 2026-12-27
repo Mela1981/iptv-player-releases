@@ -11,7 +11,6 @@ import androidx.compose.animation.core.animateDpAsState
 import app.opentv.R
 import app.opentv.core.findActivity
 import app.opentv.core.StatusBus
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
@@ -70,7 +69,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import app.opentv.core.AppSettings
 import androidx.compose.foundation.focusGroup
@@ -341,11 +339,7 @@ private fun CompactTopBar(
             .padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Image(
-            painter = painterResource(R.drawable.ic_mm_logo),
-            contentDescription = "MM IPTV",
-            modifier = Modifier.size(28.dp),
-        )
+        MarcaMm(28.dp)
         Spacer(Modifier.width(12.dp))
         Text(
             title,
@@ -452,11 +446,7 @@ private fun NavRail(
             Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Image(
-                painter = painterResource(R.drawable.ic_mm_logo),
-                contentDescription = "MM IPTV",
-                modifier = Modifier.size(34.dp),
-            )
+            MarcaMm(34.dp)
             if (expanded) {
                 Spacer(Modifier.width(12.dp))
                 Text(

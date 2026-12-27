@@ -63,6 +63,13 @@ class LicenciaRulesTest {
         assertEquals(ahora, R.inicioGratis(ahora, -5L, ahora))
     }
 
+    @Test fun soloLaPagadaEsPro() {
+        for (t in listOf("Mensual", "6 meses", "Anual", "Definitiva")) assertTrue(t, R.esPro(lic(tipo = t), ahora))
+        assertFalse(R.esPro(lic(tipo = "Prueba 7 días", vence = fecha(5)), ahora))
+        assertFalse(R.esPro(lic(vence = fecha(-4)), ahora))
+        assertFalse(R.esPro(null, ahora))
+    }
+
     @Test fun textos() {
         assertEquals("Versión gratis: te quedan 3 días.", R.describir(null, ahora, 3 * R.DIA))
         assertEquals("Versión gratis: te queda menos de 1 día.", R.describir(null, ahora, R.DIA))

@@ -49,6 +49,10 @@ object LicenciaRules {
         if (gratis <= 0L) null
         else "Te ${quedan(gratis)} de la versión gratis de MM IPTV. Con una licencia la sigues usando, con todas las funciones."
 
+    /** Si el logo lleva PRO: licencia pagada y vigente. Los códigos de prueba no cuentan. */
+    fun esPro(l: LicenciaGuardada?, ahora: Long): Boolean =
+        l != null && !l.tipo.startsWith("Prueba") && completa(l, ahora)
+
     /** Título de una licencia vigente. */
     fun titulo(l: LicenciaGuardada): String =
         if (l.tipo.startsWith("Prueba")) "Prueba activada" else "Versión de pago activada"

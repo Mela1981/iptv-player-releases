@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
@@ -84,6 +85,11 @@ fun MainScreen(state: AppState) {
                 MmLogo(36.dp)
                 Spacer(Modifier.width(10.dp))
                 Text("MM IPTV", color = Brand.Text, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                if (Licencia.completa && LicenciaRules.esPro(Licencia.guardada, System.currentTimeMillis())) {
+                    Spacer(Modifier.width(8.dp))
+                    Text("PRO", Modifier.background(Color.White, RoundedCornerShape(5.dp)).padding(horizontal = 6.dp, vertical = 1.dp),
+                        color = Color.Black, fontWeight = FontWeight.Black, fontSize = 12.sp)
+                }
             }
             Spacer(Modifier.height(22.dp))
             railTabs.filter { xtream || (it != Tab.MOVIES && it != Tab.SERIES) }.forEach { t ->
