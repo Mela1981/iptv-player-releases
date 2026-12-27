@@ -30,6 +30,28 @@ figcaption{margin-top:8px;color:#c6c9d2;font-size:15px}figcaption b{color:#f4f4f
 .planes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin:14px 0 10px}
 .plan{background:#17181d;border:1px solid #2a2c34;border-radius:18px;padding:20px}
 .plan h3{margin:0;font-size:16px;color:#c6c9d2;font-weight:600}.plan strong{display:block;font-size:28px;line-height:1.2;margin:8px 0 4px}
+.elige{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.elige label{display:block;font-size:15px;color:#c6c9d2}
+.elige select{display:block;width:100%;margin-top:6px;min-height:50px;padding:0 14px;border-radius:12px;border:1px solid #4a4d59;background:#0b0b0d;color:#f4f4f5;font:inherit;font-size:16px}
+.wa{background:#0b7a43}
+#abrir{position:fixed;right:18px;bottom:18px;z-index:5;min-height:52px;padding:0 20px;border:0;border-radius:26px;background:#f4f4f5;color:#0b0b0d;font:inherit;font-weight:700;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+#bot{position:fixed;right:18px;bottom:18px;z-index:6;width:min(380px,calc(100vw - 24px));height:min(560px,calc(100dvh - 36px));display:flex;flex-direction:column;background:#17181d;border:1px solid #3a3d48;border-radius:18px;overflow:hidden;box-shadow:0 16px 48px rgba(0,0,0,.6)}
+#bot[hidden],#abrir[hidden]{display:none}
+#bot header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 8px 12px 18px;border-bottom:1px solid #2a2c34;margin:0}
+#bot header b{display:block}#bot header small{color:#b6bac5}
+#cerrar{width:44px;height:44px;border:0;border-radius:12px;background:transparent;color:#f4f4f5;font-size:24px;cursor:pointer}
+#charla{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:10px;font-size:16px;line-height:1.45}
+#charla p{margin:0;padding:10px 14px;border-radius:14px;max-width:88%;white-space:pre-line;overflow-wrap:anywhere}
+#charla .b{background:#25272f;align-self:flex-start}#charla .t{background:#E10600;color:#fff;align-self:flex-end}
+#charla a{color:#fff;font-weight:700}
+#temas{display:flex;flex-wrap:wrap;gap:8px;padding:0 16px 12px}
+#temas button{min-height:40px;padding:0 14px;border-radius:20px;border:1px solid #4a4d59;background:transparent;color:#f4f4f5;font:inherit;font-size:15px;cursor:pointer}
+#bot form{display:flex;gap:8px;padding:12px;border-top:1px solid #2a2c34}
+#bot input{flex:1;min-width:0;min-height:46px;padding:0 14px;border-radius:12px;border:1px solid #4a4d59;background:#0b0b0d;color:#f4f4f5;font:inherit;font-size:16px}
+#bot form button{min-height:46px;padding:0 16px;border:0;border-radius:12px;background:#E10600;color:#fff;font:inherit;font-weight:700;cursor:pointer}
+:focus-visible{outline:3px solid #8ab4ff;outline-offset:2px}
+footer{padding-bottom:72px}
+@media(max-width:560px){.elige{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:760px){.planes{grid-template-columns:repeat(2,minmax(0,1fr))}.plan{padding:16px}.plan strong{font-size:24px}}
 @media(max-width:560px){.fotos{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:480px){.hero{gap:16px}.hero svg{width:76px;height:76px}h1{font-size:32px}}
@@ -53,11 +75,16 @@ figcaption{margin-top:8px;color:#c6c9d2;font-size:15px}figcaption b{color:#f4f4f
 <h2>Cómo empezar</h2>
 <ol><li>Instala y abre MM IPTV.</li><li>Elige "Lista M3U" o "Xtream Codes".</li><li>Escribe los datos de tu lista y guárdala.</li></ol>
 <h2>Precios</h2>
-<div class="planes"><div class="plan"><h3>Mensual</h3><strong>$3.990</strong><small>por mes</small></div><div class="plan"><h3>6 meses</h3><strong>$18.000</strong><small>equivale a $3.000 al mes</small></div><div class="plan"><h3>12 meses</h3><strong>$36.000</strong><small>equivale a $3.000 al mes</small></div><div class="plan"><h3>Definitiva</h3><strong>$46.000</strong><small>un solo pago, no vence</small></div></div>
+<div class="planes"><div class="plan"><h3>Mensual</h3><strong>$3.990</strong><small>por mes</small></div><div class="plan"><h3>6 meses</h3><strong>$18.000</strong><small>equivale a $3.000 al mes</small></div><div class="plan"><h3>12 meses</h3><strong>$30.000</strong><small>equivale a $2.500 al mes</small></div><div class="plan"><h3>Definitiva</h3><strong>$46.000</strong><small>un solo pago, no vence</small></div></div>
 <p style="margin:0 0 32px"><small>Pesos chilenos, por equipo. La licencia es del reproductor: no incluye canales ni listas.</small></p>
+<div class="card" id="elige" style="margin:0 0 32px"><h2>Elige el tuyo</h2>
+<div class="elige"><label>Plan<select id="plan"><option value="Mensual" data-p="$3.990">Mensual, $3.990</option><option value="6 meses" data-p="$18.000">6 meses, $18.000</option><option value="12 meses" data-p="$30.000" selected>12 meses, $30.000</option><option value="Definitiva" data-p="$46.000">Definitiva, $46.000</option></select></label>
+<label>Equipo<select id="equipo"><option>TV o TV Box</option><option>Celular</option><option>Tablet</option><option>PC con Windows</option><option>Radio de auto Android</option></select></label></div>
+<a class="btn wa" id="wa" href="https://wa.me/56945776683?text=Hola%2C%20quiero%20una%20licencia%20de%20MM%20IPTV." target="_blank" rel="noopener">Pedir por WhatsApp</a>
+<small>WhatsApp +56 9 4577 6683. También puedes escribir a <a id="correo" href="mailto:contacto@mme.cl?subject=Quiero%20activar%20MM%20IPTV" style="color:#f4f4f5">contacto@mme.cl</a>.</small></div>
 <h2>Activar tu licencia</h2>
 <ol><li>Abre Ajustes y entra a Licencia.</li><li>Escribe el código de 12 letras y números que recibiste.</li><li>Toca Activar. Cada código sirve para un solo equipo.</li></ol>
-<div class="card" style="margin:0 0 32px"><h2>¿No tienes código?</h2><p>Escríbenos y te ayudamos a activar la app.</p><a class="btn" href="mailto:contacto@mme.cl?subject=Quiero%20activar%20MM%20IPTV&body=Hola%2C%20quiero%20una%20licencia%20de%20MM%20IPTV.%0A%0ANombre%3A%0AEquipo%20(TV%2C%20celular%2C%20tablet%20o%20PC)%3A%0APlan%20(mensual%2C%206%20meses%2C%2012%20meses%20o%20definitiva)%3A">Escribir a contacto@mme.cl</a><small>Dinos tu nombre y en qué equipo la vas a usar.</small></div>
+<p style="margin:-14px 0 32px"><small>¿No tienes código? <a href="#elige" style="color:#f4f4f5">Elige tu plan</a> y escríbenos.</small></p>
 <div class="cards">
 <div class="card"><h2>Versión gratis, 3 días</h2><p>Una lista, canales en vivo, películas, series y búsqueda. Al tercer día la app pide una licencia.</p></div>
 <div class="card"><h2>Versión de pago</h2><p>Sin el límite de 3 días. Varias listas, guía en grilla, favoritos y perfiles. En Android, también órdenes por voz y Ahora en Chile.</p></div>
@@ -74,6 +101,13 @@ figcaption{margin-top:8px;color:#c6c9d2;font-size:15px}figcaption b{color:#f4f4f
 <details><summary>¿Con qué está hecha la app?</summary><p>MM IPTV está basada en OpenTV, un programa libre con licencia GPL-3.0. Puedes <a href="https://github.com/Mela1981/iptv-player-releases/releases/latest/download/MM-IPTV-codigo-fuente.zip" style="color:#f4f4f5">descargar su código aquí</a>.</p></details>
 <footer>¿Dudas? Escríbenos a <a href="mailto:contacto@mme.cl" style="color:#f4f4f5">contacto@mme.cl</a></footer>
 </main>
+<button id="abrir" type="button" aria-haspopup="dialog" hidden>¿Te ayudo?</button>
+<section id="bot" role="dialog" aria-label="Asistente de MM IPTV" hidden>
+<header><div><b>Asistente MM IPTV</b><small>Respuestas automáticas</small></div><button id="cerrar" type="button" aria-label="Cerrar">×</button></header>
+<div id="charla" role="log" aria-live="polite" tabindex="0"></div>
+<div id="temas"></div>
+<form id="pregunta"><input id="texto" maxlength="200" autocomplete="off" placeholder="Escribe tu duda" aria-label="Escribe tu duda"><button>Enviar</button></form>
+</section>
 <script>
 // La versión sale del mismo archivo que usa la app; los botones siempre bajan la última.
 fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json()}).then(function(v){
@@ -81,5 +115,46 @@ if(!/^[0-9.]+$/.test(v.version))return;
 document.getElementById('ver').textContent='Versión '+v.version+'. El reproductor para tus propias listas, en la TV, el celular y el PC.';
 if(v.size>0)document.getElementById('apk').textContent='Archivo APK, '+(v.size/1e6).toFixed(1).replace('.',',')+' MB';
 }).catch(function(){});
+// Pedido por WhatsApp o correo con el plan elegido
+(function(){
+var $=function(i){return document.getElementById(i)},TEL='56945776683',CORREO='contacto'+'@'+'mme.cl';
+function wa(t){return 'https://wa.me/'+TEL+'?text='+encodeURIComponent(t)}
+function pedido(){var o=$('plan').selectedOptions[0];return 'Hola, quiero una licencia de MM IPTV.\nPlan: '+o.value+' ('+o.dataset.p+')\nEquipo: '+$('equipo').value+'\nMi nombre: '}
+function armar(){$('wa').href=wa(pedido());$('correo').href='mailto:'+CORREO+'?subject='+encodeURIComponent('Quiero activar MM IPTV')+'&body='+encodeURIComponent(pedido())}
+$('plan').onchange=$('equipo').onchange=armar;armar();
+
+// Asistente: respuestas fijas, no usa inteligencia artificial ni guarda lo que se escribe
+var T=[
+{n:'Precios',k:/preci|cuest|cuant.* (vale|sale)|valor|plan|mensual|anual|definitiv|pagar|pago|comprar/,r:'Los planes, por equipo, son:\nMensual: $3.990\n6 meses: $18.000\n12 meses: $30.000\nDefinitiva: $46.000\n\nLa licencia es del reproductor, no incluye canales.',s:['Quiero comprar','¿Trae canales?','Prueba gratis']},
+{n:'Instalar en la TV',k:/(instal|descarg|baj).*(tv|tele|box|xiaomi|smart)|tv ?box|android ?tv|downloader|como (la )?instal|tele/,r:'En una TV con Android o un TV Box:\n1. Instala la app Downloader desde la tienda de la TV.\n2. Ábrela, escribe mme.cl y toca Go.\n3. Elige "Descargar para Android".\n4. Si pide permiso para instalar apps, acéptalo.\n\nLas TV Samsung y LG no usan Android: ahí necesitas un TV Box.',s:['Celular o tablet','Activar mi código','Hablar con una persona']},
+{n:'Celular o tablet',k:/celular|telefono|tablet|movil/,r:'Si es Android 6 o superior, abre mme.cl en el equipo, toca "Descargar para Android" y acepta el permiso para instalar.\n\nPara iPhone y iPad no hay versión.',s:['Precios','Activar mi código']},
+{n:'PC con Windows',k:/\bpc\b|windows|computador|notebook/,r:'Descarga el instalador de Windows desde esta página y sigue los pasos. Si aparece una advertencia, elige "Más información" y luego "Ejecutar de todas formas".',s:['Precios','Activar mi código']},
+{n:'iPhone',k:/iphone|ipad|\bios\b|apple|\bmac\b/,r:'No hay versión para iPhone, iPad ni Mac. Funciona en Android y en PC con Windows.',s:['Celular o tablet','PC con Windows']},
+{n:'Activar mi código',k:/activ|codigo|licencia/,r:'En la app entra a Ajustes, luego a Licencia, escribe el código de 12 letras y números y toca Activar.\n\nCada código sirve para un equipo. Para pasarlo a otro, escríbenos y lo liberamos.',s:['No tengo código','Hablar con una persona']},
+{n:'Prueba gratis',k:/grati|prueba|probar|3 dias|tres dias|demo/,r:'Tienes 3 días gratis en cada equipo desde que abres la app. Después te pide un código. Tus listas no se borran.',s:['Precios','Instalar en la TV']},
+{n:'¿Trae canales?',k:/canal|futbol|lista|m3u|xtream|contenido|pelicula|serie/,r:'No. MM IPTV es solo un reproductor: no incluye ni vende canales, películas ni listas. Usas tu propia lista M3U o Xtream Codes, de un servicio que tenga los derechos.',s:['Precios','Prueba gratis']},
+{n:'Tengo un problema',k:/problem|no (me |le |se |nos )*(carga|funciona|abre|anda|ve|deja|conecta|escucha|reproduce)|error|falla|pega|corta|lento|actualiz/,r:'Prueba esto:\n1. Cierra la app por completo y ábrela de nuevo.\n2. Revisa que tengas la última versión, en Ajustes, Acerca de.\n3. Si falla un solo canal, puede ser del servicio que te da la lista.\n\nSi sigue igual, escríbenos y cuéntanos qué equipo tienes.',s:['Hablar con una persona']}
+];
+var INICIO=['Precios','Instalar en la TV','Activar mi código','¿Trae canales?','Tengo un problema','Hablar con una persona'];
+function burbuja(t,c){var p=document.createElement('p');p.className=c;p.textContent=t;$('charla').appendChild(p);$('charla').scrollTop=$('charla').scrollHeight;return p}
+function enlace(p,t,u){p.appendChild(document.createTextNode('\n'));var a=document.createElement('a');a.href=u;a.target='_blank';a.rel='noopener';a.textContent=t;p.appendChild(a);$('charla').scrollTop=$('charla').scrollHeight}
+function temas(l){$('temas').replaceChildren.apply($('temas'),l.map(function(n){var b=document.createElement('button');b.type='button';b.textContent=n;b.onclick=function(){decir(n);(matchMedia('(pointer:coarse)').matches?$('charla'):$('texto')).focus({preventScroll:true})};return b}))}
+function persona(){enlace(burbuja('Te atendemos por WhatsApp o por correo a '+CORREO+'.','b'),'Abrir WhatsApp',wa('Hola, tengo una duda sobre MM IPTV: '));temas(INICIO)}
+function comprar(){enlace(burbuja('Elige el plan y el equipo en "Elige el tuyo", o escríbenos y te ayudamos. Te enviamos el código después del pago.','b'),'Pedir por WhatsApp',wa(pedido()));temas(['Precios','Activar mi código','Hablar con una persona'])}
+function decir(q){
+burbuja(q,'t');
+var x=q.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+if(/persona|humano|whats|wasap|wassap|telefono de contacto|contact|hablar/.test(x))return persona();
+if(/quiero comprar|no tengo codigo|como compro|la quiero|quiero (una|la) licencia/.test(x))return comprar();
+var h=T.filter(function(t){return t.n===q})[0]||T.filter(function(t){return t.k.test(x)})[0];
+if(h){burbuja(h.r,'b');return temas(h.s)}
+if(/^(hola|buen|gracias|ok|ya|dale)/.test(x)){burbuja(/gracias/.test(x)?'De nada. ¿Algo más?':'Hola, ¿en qué te ayudo?','b');return temas(INICIO)}
+enlace(burbuja('No tengo una respuesta para eso. Elige un tema o escríbenos.','b'),'Preguntar por WhatsApp',wa('Hola, tengo una duda sobre MM IPTV: '+q));temas(INICIO)}
+function abrir(){$('bot').hidden=false;$('abrir').hidden=true;if(!$('charla').firstChild){burbuja('Hola, soy el asistente automático de MM IPTV. ¿En qué te ayudo?','b');temas(INICIO)}$('cerrar').focus()}
+function cerrar(){$('bot').hidden=true;$('abrir').hidden=false;$('abrir').focus()}
+$('abrir').hidden=false;$('abrir').onclick=abrir;$('cerrar').onclick=cerrar;
+$('bot').onkeydown=function(e){if(e.key==='Escape')cerrar()};
+$('pregunta').onsubmit=function(e){e.preventDefault();var v=$('texto').value.trim();if(!v)return;$('texto').value='';decir(v)};
+})();
 </script>
 </body></html>
