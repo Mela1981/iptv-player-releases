@@ -61,7 +61,7 @@ footer{padding-bottom:72px}
 <div><h1><span>MM</span> IPTV</h1><p id="ver">El reproductor para tus propias listas, en la TV, el celular y el PC.</p></div></header>
 <section class="cards">
 <div class="card"><h2>Android</h2><p>Para TV Box, Android TV y celular. Si el equipo pide permiso para instalar apps de fuera de la tienda, acéptalo.</p>
-<a class="btn" href="https://github.com/Mela1981/iptv-player-releases/releases/latest/download/MM-IPTV.apk">Descargar para Android</a><small id="apk">Archivo APK</small></div>
+<a class="btn" href="https://github.com/Mela1981/iptv-player-releases/releases/latest/download/MM-IPTV.apk">Descargar para Android</a><small id="apk">Archivo APK</small><small>En la TV, código Downloader: <b style="color:#f4f4f5;white-space:nowrap">6613589</b></small></div>
 <div class="card"><h2>Windows</h2><p>Abre el instalador y sigue los pasos. Si aparece una advertencia, elige "Más información" y luego "Ejecutar de todas formas".</p>
 <a class="btn" href="https://github.com/Mela1981/iptv-player-releases/releases/latest/download/MM-IPTV-Windows.msi">Descargar para Windows</a><small>Instalador MSI, unos 145 MB</small></div>
 </section>
@@ -90,7 +90,7 @@ footer{padding-bottom:72px}
 <div class="card"><h2>Versión de pago</h2><p>Sin el límite de 3 días. Varias listas, guía en grilla, favoritos y perfiles. En Android, también órdenes por voz y Ahora en Chile.</p></div>
 </div>
 <h2 style="margin-bottom:12px">Ayuda</h2>
-<details><summary>¿Cómo la instalo en un TV Box o Android TV?</summary><p>1. Instala la app Downloader desde la tienda de tu TV.<br>2. Ábrela, escribe mme.cl y toca Go.<br>3. Elige "Descargar para Android".<br>4. Si la TV pide permiso para instalar apps desconocidas, acéptalo para Downloader y vuelve a intentarlo.</p></details>
+<details><summary>¿Cómo la instalo en un TV Box o Android TV?</summary><p>1. Instala la app Downloader desde la tienda de tu TV.<br>2. Ábrela, escribe el código <b>6613589</b> y toca Go.<br>3. Cuando termine la descarga, toca Instalar.<br>4. Si la TV pide permiso para instalar apps desconocidas, acéptalo para Downloader y vuelve a intentarlo.</p></details>
 <details><summary>¿Qué pasa si vence mi licencia?</summary><p>Tienes 3 días más para renovarla. Después la app te pide un código para seguir. Tus listas no se borran. Los códigos de prueba de 7 días terminan el día que vencen.</p></details>
 <details><summary>¿Los 3 días gratis parten de nuevo si reinstalo la app?</summary><p>No. Se cuentan por equipo, desde la primera vez que la abriste.</p></details>
 <details><summary>¿Cómo paso mi licencia a otro equipo?</summary><p>Escríbenos a <a href="mailto:contacto@mme.cl" style="color:#f4f4f5">contacto@mme.cl</a> para liberarlo. Después actívalo en el equipo nuevo.</p></details>
@@ -126,7 +126,7 @@ $('plan').onchange=$('equipo').onchange=armar;armar();
 // Asistente: respuestas fijas, no usa inteligencia artificial ni guarda lo que se escribe
 var T=[
 {n:'Precios',k:/preci|cuest|cuant.* (vale|sale)|valor|plan|mensual|anual|definitiv|pagar|pago|comprar/,r:'Los planes, por equipo, son:\nMensual: $3.990\n6 meses: $18.000\n12 meses: $30.000\nDefinitiva: $46.000\n\nLa licencia es del reproductor, no incluye canales.',s:['Quiero comprar','¿Trae canales?','Prueba gratis']},
-{n:'Instalar en la TV',k:/(instal|descarg|baj).*(tv|tele|box|xiaomi|smart)|tv ?box|android ?tv|downloader|como (la )?instal|tele/,r:'En una TV con Android o un TV Box:\n1. Instala la app Downloader desde la tienda de la TV.\n2. Ábrela, escribe mme.cl y toca Go.\n3. Elige "Descargar para Android".\n4. Si pide permiso para instalar apps, acéptalo.\n\nLas TV Samsung y LG no usan Android: ahí necesitas un TV Box.',s:['Celular o tablet','Activar mi código','Hablar con una persona']},
+{n:'Instalar en la TV',k:/(instal|descarg|baj).*(tv|tele|box|xiaomi|smart)|tv ?box|android ?tv|downloader|como (la )?instal|tele/,r:'En una TV con Android o un TV Box:\n1. Instala la app Downloader desde la tienda de la TV.\n2. Ábrela, escribe el código 6613589 y toca Go.\n3. Cuando termine la descarga, toca Instalar.\n4. Si pide permiso para instalar apps, acéptalo.\n\nLas TV Samsung y LG no usan Android: ahí necesitas un TV Box.',s:['Celular o tablet','Activar mi código','Hablar con una persona']},
 {n:'Celular o tablet',k:/celular|telefono|tablet|movil/,r:'Si es Android 6 o superior, abre mme.cl en el equipo, toca "Descargar para Android" y acepta el permiso para instalar.\n\nPara iPhone y iPad no hay versión.',s:['Precios','Activar mi código']},
 {n:'PC con Windows',k:/\bpc\b|windows|computador|notebook/,r:'Descarga el instalador de Windows desde esta página y sigue los pasos. Si aparece una advertencia, elige "Más información" y luego "Ejecutar de todas formas".',s:['Precios','Activar mi código']},
 {n:'iPhone',k:/iphone|ipad|\bios\b|apple|\bmac\b/,r:'No hay versión para iPhone, iPad ni Mac. Funciona en Android y en PC con Windows.',s:['Celular o tablet','PC con Windows']},
