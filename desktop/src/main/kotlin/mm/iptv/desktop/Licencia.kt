@@ -282,7 +282,7 @@ fun LicenciaPage(pedir: Boolean = false) {
         Spacer(Modifier.height(16.dp))
         Column(Modifier.fillMaxWidth().background(Brand.Card, Brand.Shape).padding(18.dp)) {
             Text(LicenciaRules.describir(l, System.currentTimeMillis(), Licencia.gratisRestante), color = if (Licencia.completa || l == null) Brand.Text else Color(0xFFFF8A80), fontSize = 17.sp)
-            if (pedir) Text("Tus listas siguen guardadas. Pide el código a quien te entregó la app.", color = Brand.Muted)
+            if (pedir) Text("Tus listas siguen guardadas. Pide tu código a contacto@mme.cl", color = Brand.Muted)
             if (l != null) Text("Código ${LicenciaRules.bonito(l.codigo)}", color = Brand.Muted)
             Spacer(Modifier.height(14.dp))
             OutlinedTextField(

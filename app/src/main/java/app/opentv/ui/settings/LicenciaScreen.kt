@@ -67,7 +67,7 @@ fun LicenciaScreen(onBack: (() -> Unit)?) {
             )
             if (onBack == null) {
                 Spacer(Modifier.height(4.dp))
-                Text("Tus listas siguen guardadas. Pide el código a quien te entregó la app.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Tus listas siguen guardadas. Pide tu código a contacto@mme.cl", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             guardada?.let {
                 Spacer(Modifier.height(4.dp))
