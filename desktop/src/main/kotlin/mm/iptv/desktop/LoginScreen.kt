@@ -122,6 +122,19 @@ fun SourceForm(existing: SourceConfig?, onDone: (SourceConfig) -> Unit, onCancel
         }
     }
 
+    /** Al pegar el enlace o el mensaje del proveedor, los datos se reparten solos. */
+    fun alEscribir(nuevo: String) {
+        val d = if (nuevo.length > server.length + 5) PegarLista.leer(nuevo) else null
+        if (d != null && d.tipo == PegarLista.Tipo.XTREAM) {
+            mode = LoginMode.XTREAM
+            server = d.url
+            user = d.usuario
+            pass = d.clave
+        } else {
+            server = nuevo
+        }
+    }
+
     val canSubmit = !busy && when (mode) {
         LoginMode.XTREAM -> server.isNotBlank() && user.isNotBlank() && pass.isNotBlank()
         LoginMode.M3U -> server.startsWith("http")
@@ -145,14 +158,14 @@ fun SourceForm(existing: SourceConfig?, onDone: (SourceConfig) -> Unit, onCancel
         Spacer(Modifier.height(20.dp))
         when (mode) {
             LoginMode.XTREAM -> {
-                Field(server, { server = it }, "Servidor (http://servidor.com:8080)")
+                Field(server, ::alEscribir, "Servidor, o pega aquí el enlace completo")
                 Spacer(Modifier.height(10.dp))
                 Field(user, { user = it }, "Usuario")
                 Spacer(Modifier.height(10.dp))
                 Field(pass, { pass = it }, "Contraseña", password = true, onDone = { if (canSubmit) submit() })
             }
             LoginMode.M3U -> {
-                Field(server, { server = it }, "Dirección de la lista (http://…/lista.m3u)", onDone = { if (canSubmit) submit() })
+                Field(server, ::alEscribir, "Dirección de la lista (http://…/lista.m3u)", onDone = { if (canSubmit) submit() })
             }
         }
         Spacer(Modifier.height(10.dp))

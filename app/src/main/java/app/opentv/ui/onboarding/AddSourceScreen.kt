@@ -51,6 +51,7 @@ import app.opentv.R
 import app.opentv.core.AppSettings
 import app.opentv.data.model.Source
 import app.opentv.data.model.SourceKind
+import app.opentv.pairing.PegarLista
 import app.opentv.ui.SourcesViewModel
 import app.opentv.ui.channels.readClipboardText
 
@@ -85,8 +86,8 @@ fun AddSourceScreen(
     val isTelevision = appMode == AppSettings.AppMode.TV
     // Editing an existing provider always uses the direct form (the fields are pre-filled, and there
     // is nothing to pair); only a fresh add on a TV offers the phone-pairing QR first.
-    // MM IPTV: se parte en el formulario (el QR del teléfono queda como botón).
-    var usePhone by remember { mutableStateOf(false) }
+    // MM IPTV: en la TV se parte por el QR; el formulario queda a un botón.
+    var usePhone by remember { mutableStateOf(isTelevision && editingSourceId == null) }
     // Changing the mode here moves the screen with it: picking "phone" leaves the pairing
     // screen for the direct form, picking "TV" goes back to the QR. Only on a change — the
     // "type it here" button must not bounce the viewer back into the pairing screen.
@@ -100,6 +101,9 @@ fun AddSourceScreen(
 
     if (usePhone) {
         PhonePairingScreen(
+            // Se prueba antes de guardar: una clave mal escrita se corrige aquí mismo, sin dejar
+            // guardada una lista que no funciona.
+            onCheck = { draft, result -> viewModel.probar(draft, result) },
             // Even on a failed sync, leave the pairing screen: the source is already saved, so the
             // home screen shows either the guide (success) or a recoverable error (failure) rather
             // than stranding the user on an endless "Got it — connecting…" spinner.
@@ -222,7 +226,18 @@ fun AddSourceScreen(
 
             RemoteTextField(
                 value = url,
-                onValueChange = { url = it },
+                onValueChange = { nuevo ->
+                    // Si pegan el enlace o el mensaje completo, se reparten los datos solos.
+                    val d = if (nuevo.length > url.length + 5) PegarLista.leer(nuevo) else null
+                    if (d != null && d.tipo == PegarLista.Tipo.XTREAM && kind != SourceKind.STALKER) {
+                        kind = SourceKind.XTREAM
+                        url = d.url
+                        username = d.usuario
+                        password = d.clave
+                    } else {
+                        url = nuevo
+                    }
+                },
                 label = {
                     Text(
                         when (kind) {
@@ -241,7 +256,24 @@ fun AddSourceScreen(
                         },
                     )
                 },
-                trailingIcon = { PasteButton { url += it } },
+                trailingIcon = {
+                    PasteButton { pegado ->
+                        val d = PegarLista.leer(pegado)
+                        if (d != null) {
+                            kind = when (d.tipo) {
+                                PegarLista.Tipo.XTREAM -> SourceKind.XTREAM
+                                PegarLista.Tipo.M3U -> SourceKind.M3U
+                                PegarLista.Tipo.STALKER -> SourceKind.STALKER
+                            }
+                            url = d.url
+                            if (d.usuario.isNotEmpty()) username = d.usuario
+                            if (d.clave.isNotEmpty()) password = d.clave
+                            if (d.mac.isNotEmpty()) mac = d.mac
+                        } else {
+                            url += pegado
+                        }
+                    }
+                },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                 modifier = Modifier.fillMaxWidth(),

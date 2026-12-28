@@ -45,9 +45,9 @@ import kotlinx.coroutines.launch
  * ## What stops the neighbours using it
  *
  * - It binds to the LAN on a **random high port**, and only while the pairing screen is open.
- * - The URL carries a **192-bit random token**. Knowing the IP and port is not enough.
- * - The phone must also enter a **six-digit code shown on the TV**. That is the part the user
- *   sees, and it is what defends against someone who somehow obtained the link.
+ * - The phone must enter a **six-digit code shown on the TV**. Nothing is accepted without it.
+ * - The QR also carries a random token; a wrong token is refused. The page itself opens without
+ *   one, because the address shown as a fallback is typed by hand and has no room for a token.
  * - Requests from non-private addresses are refused outright.
  * - After [SESSION_TIMEOUT_MINUTES], or on success, the socket closes and the token is void.
  * - Five wrong codes and the session is burned.
@@ -88,7 +88,7 @@ class PairingServer(private val scope: CoroutineScope) {
         val host = lanAddress()
         if (host == null) {
             _state.value = State.Failed(
-                "This device doesn't appear to be on a network, so it can't talk to your phone.",
+                "Esta TV no está conectada al wifi ni por cable. Conéctala y vuelve a intentarlo.",
             )
             return
         }
@@ -104,7 +104,7 @@ class PairingServer(private val scope: CoroutineScope) {
             ServerSocket(0)
         } catch (e: Exception) {
             Log.w(TAG, "Could not open a socket", e)
-            _state.value = State.Failed("Could not start the pairing server on this device.")
+            _state.value = State.Failed("No se pudo abrir la conexión con el celular.")
             return
         }
 
@@ -136,9 +136,9 @@ class PairingServer(private val scope: CoroutineScope) {
 
         scope.launch(Dispatchers.Default) {
             kotlinx.coroutines.delay(TimeUnit.MINUTES.toMillis(SESSION_TIMEOUT_MINUTES))
-            if (running && _state.value is State.Listening) {
+            if (running && serverSocket === socket && _state.value is State.Listening) {
                 stop()
-                _state.value = State.Failed("Pairing timed out. Start again when you're ready.")
+                _state.value = State.Failed("El número venció por seguridad. Toca el botón para obtener uno nuevo.")
             }
         }
     }
@@ -179,24 +179,30 @@ class PairingServer(private val scope: CoroutineScope) {
             .coerceAtMost(MAX_BODY_BYTES)
         val body = if (contentLength > 0) {
             val buffer = CharArray(contentLength)
-            val read = reader.read(buffer, 0, contentLength)
-            if (read > 0) String(buffer, 0, read) else ""
+            // Un mensaje largo llega en varios trozos: se lee hasta completarlo.
+            var total = 0
+            while (total < contentLength) {
+                val read = reader.read(buffer, total, contentLength - total)
+                if (read < 0) break
+                total += read
+            }
+            String(buffer, 0, total)
         } else {
             ""
         }
 
         val output = client.getOutputStream()
 
-        // Every route checks the token. Without it the page does not exist.
+        // Un token equivocado se rechaza; sin token se puede abrir, pero enviar exige el número.
         val supplied = query["t"] ?: PairingHttp.parseFormEncoded(body)["t"] ?: ""
-        if (token.isEmpty() || !PairingHttp.secretsMatch(supplied, token)) {
+        if (token.isEmpty() || (supplied.isNotEmpty() && !PairingHttp.secretsMatch(supplied, token))) {
             output.write(PairingHttp.httpResponse("404 Not Found", "text/plain", "Not found."))
             return
         }
 
         when {
-            method == "GET" -> output.write(
-                PairingHttp.httpResponse("200 OK", "text/html", PairingPage.form(token, null)),
+            method == "GET" && path == "/" -> output.write(
+                PairingHttp.httpResponse("200 OK", "text/html", PairingPage.form(supplied, null)),
             )
 
             method == "POST" && path.startsWith("/submit") -> handleSubmit(output, body)
@@ -219,13 +225,13 @@ class PairingServer(private val scope: CoroutineScope) {
                         "403 Forbidden",
                         "text/html",
                         PairingPage.message(
-                            "Too many attempts",
-                            "Start pairing again on the TV to get a new code.",
+                            "Demasiados intentos",
+                            "Pide un número nuevo en la TV y vuelve a escanear el código.",
                         ),
                     ),
                 )
                 stop()
-                _state.value = State.Failed("Too many incorrect codes. Pairing cancelled.")
+                _state.value = State.Failed("Se escribió mal el número varias veces. Toca el botón para obtener uno nuevo.")
                 return
             }
             output.write(
@@ -233,46 +239,31 @@ class PairingServer(private val scope: CoroutineScope) {
                     "200 OK",
                     "text/html",
                     PairingPage.form(
-                        token,
-                        "That code doesn't match the one on the TV. " +
-                            "${MAX_CODE_ATTEMPTS - wrongCodeAttempts} attempts left.",
+                        form["t"].orEmpty(),
+                        "El número no coincide con el de la TV. " +
+                            "Te quedan ${MAX_CODE_ATTEMPTS - wrongCodeAttempts} intentos.",
+                        form - "code",
                     ),
                 ),
             )
             return
         }
 
-        val kind = if (form["kind"] == "m3u") SourceKind.M3U else SourceKind.XTREAM
-        val url = form["url"].orEmpty().trim()
-        if (url.isEmpty()) {
+        val draft = PairingForm.borrador(form)
+        if (draft == null) {
             output.write(
-                PairingHttp.httpResponse(
-                    "200 OK",
-                    "text/html",
-                    PairingPage.form(token, "Please fill in the server address."),
-                ),
+                PairingHttp.httpResponse("200 OK", "text/html", PairingPage.form(form["t"].orEmpty(), PairingForm.falta(form), form)),
             )
             return
         }
-
-        val draft = Source(
-            name = form["name"].orEmpty().trim().ifBlank {
-                if (kind == SourceKind.XTREAM) "My provider" else "My playlist"
-            },
-            kind = kind,
-            url = url,
-            username = form["username"]?.trim()?.takeIf { it.isNotEmpty() },
-            password = form["password"]?.takeIf { it.isNotEmpty() },
-            epgUrl = form["epg"]?.trim()?.takeIf { it.isNotEmpty() },
-        )
 
         output.write(
             PairingHttp.httpResponse(
                 "200 OK",
                 "text/html",
                 PairingPage.message(
-                    "Sent to your TV",
-                    "You can put your phone down — the rest happens on the telly.",
+                    "Listo, mira tu TV",
+                    "Tu lista de ${PairingForm.servidor(draft.url)} se está cargando. Ya puedes cerrar esta página.",
                 ),
             ),
         )
@@ -319,7 +310,7 @@ class PairingServer(private val scope: CoroutineScope) {
 
     private companion object {
         const val TAG = "PairingServer"
-        const val SESSION_TIMEOUT_MINUTES = 5L
+        const val SESSION_TIMEOUT_MINUTES = 20L
         const val SOCKET_TIMEOUT_MILLIS = 15_000
         const val MAX_BODY_BYTES = 16 * 1024
         const val MAX_CODE_ATTEMPTS = 5

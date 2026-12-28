@@ -45,11 +45,11 @@ class SourceRepository(
                         source.copy(url = normaliseUrl(source.url, source.kind)),
                     )
                     buildString {
-                        append("Connected")
-                        info.username?.let { append(" as $it") }
-                        info.maxConnections?.let { append(" · $it connection(s)") }
+                        append("Conectado")
+                        info.username?.let { append(" como $it") }
+                        info.maxConnections?.let { append(" · $it conexión(es)") }
                         info.expiryMillis?.let {
-                            append(" · expires ${java.text.DateFormat.getDateInstance().format(java.util.Date(it))}")
+                            append(" · vence el ${java.text.DateFormat.getDateInstance().format(java.util.Date(it))}")
                         }
                     }
                 }
@@ -59,7 +59,7 @@ class SourceRepository(
                         // A network playlist is still only checked on first sync: fetching it
                         // here would download the whole thing twice to learn nothing new.
                         local == null ->
-                            "Playlist address looks valid. It will be checked on first sync."
+                            "La dirección parece correcta. Se comprobará al cargarla."
                         !local.exists() -> error("No file at ${local.path}")
                         !local.isFile -> error("${local.path} is a folder, not a playlist file")
                         !local.canRead() -> error(
@@ -73,7 +73,7 @@ class SourceRepository(
                 }
                 SourceKind.STALKER -> {
                     stalkerApi.handshakeTest(source.copy(url = normaliseUrl(source.url, source.kind)))
-                    "Portal accepted the MAC address. Loading channels…"
+                    "El portal aceptó la dirección MAC. Cargando canales…"
                 }
             }
         }

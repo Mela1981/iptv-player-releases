@@ -6,6 +6,12 @@
 package app.opentv.ui.onboarding
 
 import androidx.compose.foundation.Image
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -60,12 +66,14 @@ import kotlinx.coroutines.cancel
  */
 @Composable
 fun PhonePairingScreen(
+    onCheck: (Source, (String?) -> Unit) -> Unit,
     onReceived: (Source) -> Unit,
     onCancel: () -> Unit,
 ) {
     val scope = remember { CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate) }
     val server = remember { PairingServer(scope) }
     val state by server.state.collectAsState()
+    var fallo by remember { mutableStateOf<String?>(null) }
 
     DisposableEffect(Unit) {
         server.start()
@@ -78,29 +86,31 @@ fun PhonePairingScreen(
     }
 
     LaunchedEffect(state) {
-        (state as? PairingServer.State.Received)?.let { onReceived(it.draft) }
+        (state as? PairingServer.State.Received)?.let { recibido ->
+            onCheck(recibido.draft) { motivo ->
+                if (motivo == null) onReceived(recibido.draft) else fallo = motivo
+            }
+        }
     }
 
     Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
-        when (val current = state) {
+        val motivo = fallo
+        if (motivo != null) {
+            Aviso(
+                titulo = "No se pudo entrar con esos datos",
+                texto = "Revisa que estén completos y vuelve a enviarlos desde el celular.\n$motivo",
+                onReintentar = { fallo = null; server.start() },
+                onCancel = onCancel,
+            )
+        } else when (val current = state) {
             is PairingServer.State.Listening -> Listening(current.session, onCancel)
 
-            is PairingServer.State.Failed -> Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(stringResource(R.string.pairing_stopped), style = MaterialTheme.typography.headlineSmall)
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    current.reason,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                )
-                Spacer(Modifier.height(24.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Button(onClick = { server.start() }) { Text(stringResource(R.string.common_try_again)) }
-                    OutlinedButton(onClick = onCancel) { Text(stringResource(R.string.pairing_type_here)) }
-                }
-            }
+            is PairingServer.State.Failed -> Aviso(
+                titulo = stringResource(R.string.pairing_stopped),
+                texto = current.reason,
+                onReintentar = { server.start() },
+                onCancel = onCancel,
+            )
 
             is PairingServer.State.Received -> Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -116,74 +126,92 @@ fun PhonePairingScreen(
 }
 
 @Composable
+private fun Aviso(titulo: String, texto: String, onReintentar: () -> Unit, onCancel: () -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.widthIn(max = 640.dp)) {
+        Text(titulo, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(10.dp))
+        Text(texto, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(24.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Button(onClick = onReintentar) { Text(stringResource(R.string.common_try_again)) }
+            OutlinedButton(onClick = onCancel) { Text("Escribirla con el control") }
+        }
+    }
+}
+
+@Composable
 private fun Listening(session: PairingServer.Session, onCancel: () -> Unit) {
     // Generated once per session rather than on every recomposition — encoding is not free
     // and the content does not change.
     val qr = remember(session.url) { QrCodes.render(session.url, QR_SIZE_PX) }
 
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(48.dp),
-    ) {
-        if (qr != null) {
-            Image(
-                bitmap = qr.asImageBitmap(),
-                contentDescription = stringResource(R.string.pairing_qr_desc),
-                modifier = Modifier
-                    .size(300.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(Color.White)
-                    .padding(12.dp),
-            )
+    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        val lado = minOf(maxHeight, maxWidth * 0.4f, 380.dp)
+        if (maxWidth >= 700.dp) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(44.dp),
+            ) {
+                if (qr != null) Codigo(qr, lado)
+                Pasos(session, onCancel, Modifier.widthIn(max = 520.dp).verticalScroll(rememberScrollState()))
+            }
+        } else {
+            Column(
+                Modifier.verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(24.dp),
+            ) {
+                if (qr != null) Codigo(qr, minOf(maxWidth, 280.dp))
+                Pasos(session, onCancel, Modifier)
+            }
         }
+    }
+}
 
-        Column(Modifier.widthIn(max = 520.dp)) {
-            // The mode, asked here as well: on a television this is the first screen of the
-            // app, and it is the moment to say whether this is a television or a phone. Picking
-            // "phone" here drops straight to the direct form; picking "TV" stays here.
-            val context = LocalContext.current
-            val settings = remember { AppSettings.get(context) }
-            val appMode by settings.appMode.collectAsState()
-            ModeSelector(
-                mode = appMode,
-                onSelect = { settings.setAppMode(it) },
-            )
+@Composable
+private fun Codigo(qr: android.graphics.Bitmap, lado: androidx.compose.ui.unit.Dp) {
+    Image(
+        bitmap = qr.asImageBitmap(),
+        contentDescription = stringResource(R.string.pairing_qr_desc),
+        modifier = Modifier
+            .size(lado)
+            .clip(RoundedCornerShape(16.dp))
+            .background(Color.White)
+            .padding(12.dp),
+    )
+}
 
-            Spacer(Modifier.height(20.dp))
-            Text(stringResource(R.string.pairing_setup_title), style = MaterialTheme.typography.displaySmall)
-            Spacer(Modifier.height(12.dp))
-            Text(
-                stringResource(R.string.pairing_setup_desc),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-
-            Spacer(Modifier.height(28.dp))
-            Text(
-                stringResource(R.string.pairing_enter_code),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(6.dp))
-            Text(
-                // Spaced out because it is being read across a room and typed into a phone.
-                text = session.confirmCode.toCharArray().joinToString("  "),
-                fontSize = 52.sp,
-                style = MaterialTheme.typography.displaySmall,
-                color = MaterialTheme.colorScheme.primary,
-            )
-
-            Spacer(Modifier.height(24.dp))
-            Text(
-                stringResource(R.string.pairing_camera_fail),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+@Composable
+private fun Pasos(session: PairingServer.Session, onCancel: () -> Unit, modifier: Modifier) {
+    val gris = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(modifier) {
+        Text("Agrega tu lista con tu celular", style = MaterialTheme.typography.headlineMedium)
+        Spacer(Modifier.height(14.dp))
+        listOf(
+            "1. Conecta el celular al mismo wifi de la TV.",
+            "2. Apunta la cámara al código y abre el enlace.",
+            "3. Escribe este número y pega tu lista:",
+        ).forEach {
+            Text(it, style = MaterialTheme.typography.bodyLarge, color = gris)
             Spacer(Modifier.height(4.dp))
-            Text(session.shortUrl, style = MaterialTheme.typography.titleLarge)
-
-            Spacer(Modifier.height(32.dp))
-            OutlinedButton(onClick = onCancel) { Text(stringResource(R.string.pairing_type_on_tv)) }
+        }
+        Text(
+            // Separado en dos grupos: se lee de lejos y se escribe en el celular.
+            text = session.confirmCode.chunked(3).joinToString(" "),
+            fontSize = 48.sp,
+            lineHeight = 56.sp,
+            style = MaterialTheme.typography.displaySmall,
+        )
+        Spacer(Modifier.height(10.dp))
+        Text("¿No lee el código? Escribe en el navegador del celular:", style = MaterialTheme.typography.bodyMedium, color = gris)
+        Text("http://${session.shortUrl}", style = MaterialTheme.typography.titleLarge)
+        Spacer(Modifier.height(20.dp))
+        val context = LocalContext.current
+        val settings = remember { AppSettings.get(context) }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            OutlinedButton(onClick = onCancel) { Text("Escribirla con el control") }
+            // El equipo puede creer que es una TV sin serlo: esto lo corrige y abre el formulario.
+            TextButton(onClick = { settings.setAppMode(AppSettings.AppMode.PHONE) }) { Text("Estoy en un celular") }
         }
     }
 }

@@ -121,6 +121,14 @@ class SourcesViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Prueba la conexión y avisa el resultado: null si funciona, o el motivo si no. No guarda nada. */
+    fun probar(draft: Source, onResult: (String?) -> Unit) {
+        viewModelScope.launch {
+            val r = graph.sourceRepository.test(draft)
+            onResult(r.exceptionOrNull()?.let { it.message ?: "No se pudo conectar." })
+        }
+    }
+
     /** Saves, then immediately pulls the catalogue so the user sees channels, not a spinner. */
     fun saveAndSync(draft: Source, onDone: (Boolean) -> Unit = {}) {
         viewModelScope.launch {
