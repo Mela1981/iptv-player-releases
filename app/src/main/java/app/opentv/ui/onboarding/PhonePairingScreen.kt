@@ -147,6 +147,7 @@ private fun Listening(session: PairingServer.Session, onCancel: () -> Unit) {
 
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         val lado = minOf(maxHeight, maxWidth * 0.4f, 380.dp)
+        val ladoAngosto = minOf(maxWidth, 280.dp)
         if (maxWidth >= 700.dp) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -161,7 +162,7 @@ private fun Listening(session: PairingServer.Session, onCancel: () -> Unit) {
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(24.dp),
             ) {
-                if (qr != null) Codigo(qr, minOf(maxWidth, 280.dp))
+                if (qr != null) Codigo(qr, ladoAngosto)
                 Pasos(session, onCancel, Modifier)
             }
         }
