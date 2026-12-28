@@ -26,7 +26,7 @@ class XtreamErrorMessageTest {
     fun `a 404 on a dead provider says the provider is down`() {
         val message = api.describeHttpFailure(404, rootStatus = 520)
 
-        assertThat(message).contains("down")
+        assertThat(message).contains("caído")
         assertThat(message).contains("520")
     }
 
@@ -34,7 +34,7 @@ class XtreamErrorMessageTest {
     fun `a 404 on an address that answers says the address is wrong`() {
         val message = api.describeHttpFailure(404, rootStatus = 200)
 
-        assertThat(message).contains("no Xtream API")
+        assertThat(message).contains("lista M3U")
         assertThat(message).contains("200")
     }
 
@@ -42,18 +42,18 @@ class XtreamErrorMessageTest {
     fun `a 404 on an unreachable address says both things`() {
         val message = api.describeHttpFailure(404, rootStatus = null)
 
-        assertThat(message).contains("could not be reached")
-        assertThat(message).contains("probably down")
+        assertThat(message).contains("No se pudo llegar")
+        assertThat(message).contains("lo más probable")
     }
 
     @Test
     fun `the other codes still say what they mean`() {
-        assertThat(api.describeHttpFailure(401)).contains("username or password")
+        assertThat(api.describeHttpFailure(401)).contains("usuario o la contraseña")
         assertThat(api.describeHttpFailure(403)).contains("User-Agent")
-        assertThat(api.describeHttpFailure(405)).contains("plain playlist")
-        assertThat(api.describeHttpFailure(429)).contains("rate-limiting")
-        assertThat(api.describeHttpFailure(503)).contains("having problems")
-        assertThat(api.describeHttpFailure(500)).contains("having problems")
+        assertThat(api.describeHttpFailure(405)).contains("lista M3U")
+        assertThat(api.describeHttpFailure(429)).contains("demasiadas consultas")
+        assertThat(api.describeHttpFailure(503)).contains("tiene problemas")
+        assertThat(api.describeHttpFailure(500)).contains("tiene problemas")
         assertThat(api.describeHttpFailure(418)).contains("418")
     }
 }

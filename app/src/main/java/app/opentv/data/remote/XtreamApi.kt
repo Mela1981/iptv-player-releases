@@ -52,14 +52,14 @@ class XtreamApi(
     suspend fun authenticate(source: Source): AccountInfo = withContext(Dispatchers.IO) {
         val body = getJson(source, action = null).jsonObject
         val userInfo = body["user_info"]?.jsonObjectOrNull
-            ?: throw XtreamException("The server did not return account information.")
+            ?: throw XtreamException("El servidor no entregó los datos de la cuenta.")
 
         val status = userInfo["status"].asStringOrNull
         if (status != null && !status.equals("Active", ignoreCase = true)) {
-            throw XtreamException("This account is $status.")
+            throw XtreamException("Esta cuenta no está activa (estado: $status).")
         }
         if (userInfo["auth"].asIntOrNull == 0) {
-            throw XtreamException("Username or password rejected by the server.")
+            throw XtreamException("El servidor no aceptó el usuario o la contraseña.")
         }
 
         AccountInfo(
@@ -287,10 +287,10 @@ class XtreamApi(
         val response = http.newCall(request(source, url)).execute()
         if (!response.isSuccessful) {
             response.close()
-            throw XtreamException("Guide download failed (HTTP ${response.code}).")
+            throw XtreamException("No se pudo descargar la guía (HTTP ${response.code}).")
         }
         response.body?.byteStream()
-            ?: throw XtreamException("The server returned an empty guide.")
+            ?: throw XtreamException("El servidor entregó una guía vacía.")
     }
 
     // ---- URL construction ----------------------------------------------------------------
@@ -358,7 +358,7 @@ class XtreamApi(
 
     private fun baseUrl(source: Source): HttpUrl =
         source.url.toHttpUrlOrNull()
-            ?: throw XtreamException("\"${source.url}\" is not a valid server address.")
+            ?: throw XtreamException("\"${source.url}\" no es una dirección de servidor válida.")
 
     // ---- Plumbing ------------------------------------------------------------------------
 
@@ -382,15 +382,15 @@ class XtreamApi(
                 throw XtreamException(describeHttpFailure(response.code, rootStatus))
             }
             val text = response.body?.string().orEmpty()
-            if (text.isBlank()) throw XtreamException("The server returned an empty response.")
+            if (text.isBlank()) throw XtreamException("El servidor respondió vacío.")
             return try {
                 json.parseToJsonElement(text)
             } catch (e: Exception) {
                 // Panels behind a captive portal or Cloudflare return HTML here. Saying
                 // "not valid JSON" is useless to a user; say what it probably means.
                 throw XtreamException(
-                    "The server replied with something that is not a valid catalogue. " +
-                        "Check the address and port are correct.",
+                    "El servidor respondió algo que no es una lista. " +
+                        "Revisa que la dirección y el puerto estén bien.",
                     e,
                 )
             }
@@ -424,25 +424,20 @@ class XtreamApi(
      *   could not be reached, or that nobody asked (only a 404 is worth asking about).
      */
     internal fun describeHttpFailure(code: Int, rootStatus: Int? = null): String = when (code) {
-        401, 403 -> "The server refused the request (HTTP $code). The username or password " +
-            "may be wrong, or the provider may be blocking this app's User-Agent — try " +
-            "changing it in the source's advanced settings."
+        401, 403 -> "El servidor rechazó la conexión (HTTP $code). Puede estar mal el usuario o la " +
+            "contraseña, o el proveedor bloquea esta app; en ese caso prueba cambiando el User-Agent en Avanzado."
         404 -> when {
-            rootStatus == null -> "No Xtream API at that address (HTTP 404), and the address " +
-                "itself could not be reached. Check the URL and port — and if the address is " +
-                "right, the provider is probably down."
-            rootStatus >= 500 -> "The provider's server is not answering (HTTP $rootStatus on " +
-                "the address itself, HTTP 404 on its API). The panel appears to be down — " +
-                "nothing to fix here; try again later or ask your provider."
-            else -> "The address answers (HTTP $rootStatus), but there is no Xtream API on it " +
-                "(HTTP 404). Check the URL and port — and note that a plain M3U playlist " +
-                "belongs in the \"M3U playlist URL\" tab, not here."
+            rootStatus == null -> "No se pudo llegar a esa dirección (HTTP 404). Revisa la dirección y el " +
+                "puerto; si están bien, lo más probable es que el proveedor esté caído."
+            rootStatus >= 500 -> "El servidor del proveedor está caído (HTTP $rootStatus). No hay nada que " +
+                "corregir aquí: intenta más tarde o consulta a tu proveedor."
+            else -> "La dirección responde (HTTP $rootStatus), pero no acepta usuario y contraseña. Revisa la " +
+                "dirección y el puerto. Si es un enlace de lista, agrégalo como lista M3U."
         }
-        405 -> "The server rejected the request method (HTTP 405). This usually means the " +
-            "address points at a plain playlist rather than an Xtream panel."
-        429 -> "The server is rate-limiting this device (HTTP 429). Try again shortly."
-        in 500..599 -> "The provider's server is having problems (HTTP $code)."
-        else -> "The server returned HTTP $code."
+        405 -> "El servidor no aceptó la consulta (HTTP 405). Suele pasar cuando la dirección es de una lista M3U."
+        429 -> "El servidor recibió demasiadas consultas (HTTP 429). Espera un momento e intenta de nuevo."
+        in 500..599 -> "El servidor del proveedor tiene problemas (HTTP $code)."
+        else -> "El servidor respondió con el error HTTP $code."
     }
 
     data class AccountInfo(
