@@ -56,6 +56,7 @@ footer{padding-bottom:72px}
 @media(max-width:560px){.fotos{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:480px){.hero{gap:16px}.hero svg{width:76px;height:76px}h1{font-size:32px}}
 .tv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:28px;align-items:center;margin:-16px 0 32px}.tv .cod{font-size:44px;font-weight:800;letter-spacing:2px;line-height:1.1;color:#fff;font-variant-numeric:tabular-nums}.tv ol{margin:0;padding-left:20px;line-height:1.7;color:#c9c9ce}.tv a{color:#f4f4f5}@media(max-width:760px){.tv{grid-template-columns:minmax(0,1fr);gap:16px}}
+.intro{color:#b4b4bb;line-height:1.6;margin:0 0 16px}.pasos{margin-bottom:16px}#lista{scroll-margin-top:16px}
 </style></head><body>
 <main>
 <header class="hero"><svg viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="115" fill="#0B0B0D" stroke="#2a2a2e" stroke-width="10"/><g fill="none" stroke-linejoin="round" stroke-linecap="round"><path d="M186 104L256 184L326 104" stroke="#fff" stroke-width="26"/><rect x="92" y="184" width="328" height="230" rx="44" stroke="#fff" stroke-width="28"/><path d="M180 354V244L256 316L332 244V354" stroke="#E10600" stroke-width="42"/></g></svg>
@@ -68,6 +69,15 @@ footer{padding-bottom:72px}
 </section>
 <section class="card tv" id="tv"><div><h2>Instalar en la TV</h2><small>Código para Downloader</small><div class="cod">6613589</div></div>
 <div><ol><li>Instala la app <b>Downloader</b> desde la tienda de tu TV.</li><li>Ábrela, escribe el código <b>6613589</b> y toca Go.</li><li>Cuando termine la descarga, toca Instalar. Si la TV pide permiso, acéptalo.</li></ol><p style="margin:10px 0 0"><a target="_blank" rel="noopener" href="https://wa.me/?text=Para%20instalar%20MM%20IPTV%20en%20tu%20TV%3A%0A1.%20Instala%20la%20app%20Downloader%20desde%20la%20tienda%20de%20la%20TV.%0A2.%20%C3%81brela%2C%20escribe%20el%20c%C3%B3digo%206613589%20y%20toca%20Go.%0A3.%20Cuando%20termine%20la%20descarga%2C%20toca%20Instalar.%20Si%20la%20TV%20pide%20permiso%2C%20ac%C3%A9ptalo.">Enviar estos pasos por WhatsApp</a></p></div></section>
+<h2 id="lista">Agrega tu lista desde el celular</h2>
+<p class="intro">Sin escribir con el control remoto. El celular y la TV tienen que estar en el mismo wifi.</p>
+<div class="fotos pasos">
+<figure><img src="qr.webp" width="1200" height="675" alt="La TV muestra un código QR grande y un número de seis cifras" loading="lazy"><figcaption><b>1. Escanea el código.</b> Abre MM IPTV en la TV, apunta la cámara del celular al código y abre el enlace.</figcaption></figure>
+<figure><img src="celular.webp" width="1200" height="675" alt="En el celular se escribe el número de la TV y se pega el mensaje del proveedor" loading="lazy"><figcaption><b>2. Pega tu lista.</b> Escribe el número de la TV, pega el enlace o el mensaje de tu proveedor y toca Enviar a la TV.</figcaption></figure>
+<figure><img src="guia.webp" width="1200" height="675" alt="Los canales de la lista aparecen en la TV" loading="lazy"><figcaption><b>3. Listo.</b> La TV prueba la conexión y carga tus canales. Si algo está mal escrito, te avisa.</figcaption></figure>
+</div>
+<p class="intro"><a style="color:#f4f4f5" target="_blank" rel="noopener" href="https://wa.me/?text=Para%20agregar%20tu%20lista%20en%20MM%20IPTV%3A%0A1.%20Abre%20MM%20IPTV%20en%20la%20TV.%20Aparece%20un%20c%C3%B3digo%20QR%20y%20un%20n%C3%BAmero.%0A2.%20Con%20el%20celular%20en%20el%20mismo%20wifi%2C%20apunta%20la%20c%C3%A1mara%20al%20c%C3%B3digo%20y%20abre%20el%20enlace.%0A3.%20Escribe%20el%20n%C3%BAmero%2C%20pega%20lo%20que%20te%20mand%C3%B3%20tu%20proveedor%20y%20toca%20Enviar%20a%20la%20TV.%0A%0AGu%C3%ADa%20con%20im%C3%A1genes%3A%20https%3A//mme.cl/%23lista">Enviar esta guía por WhatsApp</a></p>
+<p class="intro">¿Ya tenías una versión anterior? Actualiza la app primero. Tus datos quedan guardados solo en tu TV. MM IPTV no incluye canales.</p>
 <h2>Así se ve</h2>
 <div class="fotos">
 <figure><img src="guia.webp" width="1200" height="675" alt="Guía de TV de MM IPTV con canales de ejemplo y sus programas"><figcaption><b>Guía de TV.</b> Los programas de cada canal, con la hora actual marcada en rojo.</figcaption></figure>
@@ -135,7 +145,8 @@ var T=[
 {n:'iPhone',k:/iphone|ipad|\bios\b|apple|\bmac\b/,r:'No hay versión para iPhone, iPad ni Mac. Funciona en Android y en PC con Windows.',s:['Celular o tablet','PC con Windows']},
 {n:'Activar mi código',k:/activ|codigo|licencia/,r:'En la app entra a Ajustes, luego a Licencia, escribe el código de 12 letras y números y toca Activar.\n\nCada código sirve para un equipo. Para pasarlo a otro, escríbenos y lo liberamos.',s:['No tengo código','Hablar con una persona']},
 {n:'Prueba gratis',k:/grati|prueba|probar|3 dias|tres dias|demo/,r:'Tienes 3 días gratis en cada equipo desde que abres la app. Después te pide un código. Tus listas no se borran.',s:['Precios','Instalar en la TV']},
-{n:'¿Trae canales?',k:/canal|futbol|lista|m3u|xtream|contenido|pelicula|serie/,r:'No. MM IPTV es solo un reproductor: no incluye ni vende canales, películas ni listas. Usas tu propia lista M3U o Xtream Codes, de un servicio que tenga los derechos.',s:['Precios','Prueba gratis']},
+{n:'Agregar mi lista',k:/(agreg|pon|carg|met|sub|configur|pega).*(lista|m3u|xtream|proveedor)|qr\b/,r:'En la TV:\n1. Abre MM IPTV. Aparece un código QR y un número.\n2. Con el celular en el mismo wifi, escanea el código.\n3. Escribe el número, pega lo que te mandó tu proveedor y toca Enviar a la TV.\n\nEn el celular o el PC, pega el enlace completo en Servidor y los datos se llenan solos.',s:['¿Trae canales?','Tengo un problema']},
+{n:'¿Trae canales?',k:/^(?!.*no (me |le |se |nos )*(carga|funciona|abre|anda|ve)).*(canal|futbol|lista|m3u|xtream|contenido|pelicula|serie)/,r:'No. MM IPTV es solo un reproductor: no incluye ni vende canales, películas ni listas. Usas tu propia lista M3U o Xtream Codes, de un servicio que tenga los derechos.',s:['Precios','Prueba gratis']},
 {n:'Tengo un problema',k:/problem|no (me |le |se |nos )*(carga|funciona|abre|anda|ve|deja|conecta|escucha|reproduce)|error|falla|pega|corta|lento|actualiz/,r:'Prueba esto:\n1. Cierra la app por completo y ábrela de nuevo.\n2. Revisa que tengas la última versión, en Ajustes, Acerca de.\n3. Si falla un solo canal, puede ser del servicio que te da la lista.\n\nSi sigue igual, escríbenos y cuéntanos qué equipo tienes.',s:['Hablar con una persona']}
 ];
 var INICIO=['Precios','Instalar en la TV','Activar mi código','¿Trae canales?','Tengo un problema','Hablar con una persona'];
