@@ -45,6 +45,9 @@ data class Series(
     val modified: Long,
     val plot: String,
     val rating: String,
+    val backdrop: String? = null,
+    val genre: String = "",
+    val year: String = "",
 )
 
 data class Episode(
@@ -158,6 +161,17 @@ class Catalog(private val src: SourceConfig) {
         }
     }
 
+    /** Las listas mandan la imagen ancha como texto o como arreglo, y a veces vacía. */
+    fun primeraImagen(v: Any?): String? = when (v) {
+        is JSONArray -> (0 until v.length()).map { v.optString(it) }
+        is String -> listOf(v)
+        else -> emptyList()
+    }.firstOrNull { it.startsWith("http") }
+
+    /** Datos completos de una serie. */
+    fun seriesInfo(id: String): JSONObject? =
+        runCatching { JSONObject(Http.get(api("get_series_info", "&series_id=${enc(id)}"))).optJSONObject("info") }.getOrNull()
+
     /** Sinopsis y datos de una película. */
     fun movieInfo(id: String): JSONObject? =
         runCatching { JSONObject(Http.get(api("get_vod_info", "&vod_id=${enc(id)}"))).optJSONObject("info") }.getOrNull()
@@ -180,6 +194,9 @@ class Catalog(private val src: SourceConfig) {
                 modified = s.optString("last_modified").toLongOrNull() ?: 0L,
                 plot = s.optString("plot"),
                 rating = s.optString("rating"),
+                backdrop = primeraImagen(s.opt("backdrop_path")),
+                genre = s.optString("genre").takeIf { it != "null" }.orEmpty(),
+                year = (s.optString("releaseDate").ifBlank { s.optString("release_date") }).take(4).filter(Char::isDigit),
             )
         }
     }

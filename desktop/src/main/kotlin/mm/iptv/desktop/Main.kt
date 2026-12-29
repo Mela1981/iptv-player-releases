@@ -12,6 +12,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -31,11 +33,14 @@ fun main() {
     Licencia.evaluar()
     application {
         val state = remember { AppState() }
-        val windowState = rememberWindowState(size = DpSize(1366.dp, 820.dp))
+        val windowState = rememberWindowState(placement = WindowPlacement.Maximized, size = DpSize(1366.dp, 768.dp))
         LaunchedEffect(Unit) { state.start() }
         LaunchedEffect(Unit) { while (true) { Licencia.evaluar(); kotlinx.coroutines.delay(60_000L) } }
+        // Al salir de pantalla completa, la ventana vuelve a como estaba
+        var antes by remember { androidx.compose.runtime.mutableStateOf(WindowPlacement.Maximized) }
         LaunchedEffect(state.fullscreen) {
-            windowState.placement = if (state.fullscreen) WindowPlacement.Fullscreen else WindowPlacement.Floating
+            if (state.fullscreen) { antes = windowState.placement; windowState.placement = WindowPlacement.Fullscreen }
+            else if (windowState.placement == WindowPlacement.Fullscreen) windowState.placement = antes
         }
         Window(
             onCloseRequest = ::exitApplication,
@@ -44,7 +49,10 @@ fun main() {
             icon = painterResource("mm.png"),
             onKeyEvent = { e ->
                 val handler = PlayerKeys.handler
-                if (handler == null || e.type != KeyEventType.KeyDown) {
+                if (handler == null && e.type == KeyEventType.KeyDown && e.key == Key.Escape && state.ficha != null) {
+                    state.ficha = null
+                    true
+                } else if (handler == null || e.type != KeyEventType.KeyDown) {
                     false
                 } else {
                     val k = when (e.key) {
@@ -59,11 +67,15 @@ fun main() {
                         Key.L -> PlayerKey.LIST
                         else -> null
                     }
-                    if (k != null) handler(k)
-                    k != null
+                    if (k == null || (PlayerKeys.escribiendo && k != PlayerKey.ESC)) false
+                    else { handler(k); true }
                 }
             },
         ) {
+            LaunchedEffect(Unit) {
+                window.minimumSize = java.awt.Dimension(1000, 640)
+                barraOscura(window)
+            }
             MmTheme {
                 val playing = state.playing
                 val scale = state.settingsVersion.let { Config.int("uiScale", 100) } / 100f
@@ -93,5 +105,14 @@ fun main() {
                 }
             }
         }
+    }
+}
+
+/** Pide a Windows la barra de título oscura, para que no quede una franja blanca sobre la app. */
+private fun barraOscura(window: java.awt.Window) {
+    if (!System.getProperty("os.name").startsWith("Windows")) return
+    runCatching {
+        com.sun.jna.NativeLibrary.getInstance("dwmapi").getFunction("DwmSetWindowAttribute")
+            .invokeInt(arrayOf(com.sun.jna.Native.getComponentPointer(window), 20, com.sun.jna.ptr.IntByReference(1), 4))
     }
 }

@@ -4,6 +4,13 @@
 package mm.iptv.desktop
 
 import androidx.compose.foundation.Image
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.Text
@@ -36,44 +43,90 @@ object Images {
     )
     private val gate = Semaphore(6)
 
-    fun cached(url: String): ImageBitmap? = cache[url]
-    fun isKnown(url: String) = cache.containsKey(url)
+    private fun key(url: String, max: Int) = "$max|$url"
+    fun cached(url: String, max: Int): ImageBitmap? = cache[key(url, max)]
+    fun isKnown(url: String, max: Int) = cache.containsKey(key(url, max))
 
-    suspend fun load(url: String): ImageBitmap? {
-        if (cache.containsKey(url)) return cache[url]
+    /** Baja la imagen y la guarda ya reducida: un póster original puede pesar varios MB en memoria. */
+    suspend fun load(url: String, max: Int): ImageBitmap? {
+        val k = key(url, max)
+        if (cache.containsKey(k)) return cache[k]
         val img = withContext(Dispatchers.IO) {
             gate.withPermit {
                 Http.bytes(url)?.let { bytes ->
-                    runCatching { org.jetbrains.skia.Image.makeFromEncoded(bytes).toComposeImageBitmap() }.getOrNull()
+                    runCatching { reducir(org.jetbrains.skia.Image.makeFromEncoded(bytes), max).toComposeImageBitmap() }.getOrNull()
                 }
             }
         }
-        cache[url] = img
+        cache[k] = img
         return img
+    }
+
+    private fun reducir(img: org.jetbrains.skia.Image, max: Int): org.jetbrains.skia.Image {
+        if (img.width <= max) return img
+        val h = (img.height.toLong() * max / img.width).toInt().coerceAtLeast(1)
+        val surface = org.jetbrains.skia.Surface.makeRasterN32Premul(max, h)
+        surface.canvas.drawImageRect(
+            img,
+            org.jetbrains.skia.Rect.makeWH(img.width.toFloat(), img.height.toFloat()),
+            org.jetbrains.skia.Rect.makeWH(max.toFloat(), h.toFloat()),
+            org.jetbrains.skia.FilterMipmap(org.jetbrains.skia.FilterMode.LINEAR, org.jetbrains.skia.MipmapMode.LINEAR),
+            null, true,
+        )
+        val out = surface.makeImageSnapshot()
+        surface.close(); img.close()
+        return out
     }
 }
 
-/** Imagen remota; mientras carga (o si falla) muestra las iniciales del nombre. */
+private val fichas = listOf(0xFF0F7A5A, 0xFF1D55B8, 0xFF6A3DA8, 0xFFB0541A, 0xFF9C2A4B, 0xFF2B7389, 0xFF5B6B1F, 0xFF4A4F8F).map { Color(it) }
+
+/** Color fijo para cada nombre, para los canales que no traen logo. */
+fun colorDe(nombre: String): Color = fichas[(nombre.hashCode() and 0x7fffffff) % fichas.size]
+
+/** Imagen remota; aparece con una transición suave. Mientras carga (o si falla) muestra [vacio]. */
 @Composable
 fun RemoteImage(
     url: String?,
     fallback: String,
     modifier: Modifier = Modifier,
     contentScale: ContentScale = ContentScale.Fit,
+    max: Int = 420,
+    alignment: Alignment = Alignment.Center,
+    vacio: @Composable () -> Unit = { Iniciales(fallback) },
 ) {
-    var bitmap by remember(url) { mutableStateOf(url?.let(Images::cached)) }
-    LaunchedEffect(url) {
-        if (url != null && bitmap == null && !Images.isKnown(url)) bitmap = Images.load(url)
+    var bitmap by remember(url, max) { mutableStateOf(url?.let { Images.cached(it, max) }) }
+    val alpha = remember(url, max) { androidx.compose.animation.core.Animatable(if (bitmap != null) 1f else 0f) }
+    LaunchedEffect(url, max) {
+        if (url != null && bitmap == null && !Images.isKnown(url, max)) {
+            bitmap = Images.load(url, max)
+            alpha.animateTo(1f, androidx.compose.animation.core.tween(220))
+        }
     }
     val b = bitmap
-    if (b != null) {
-        Image(b, contentDescription = fallback, modifier = modifier, contentScale = contentScale)
-    } else {
-        Box(modifier.background(Brand.Card), contentAlignment = Alignment.Center) {
-            Text(
-                fallback.split(' ', ':', '|').filter { it.isNotBlank() }.take(2).joinToString("") { it.take(1).uppercase() },
-                color = Brand.Muted, fontWeight = FontWeight.Bold, fontSize = 16.sp, textAlign = TextAlign.Center,
-            )
+    Box(modifier, contentAlignment = Alignment.Center) {
+        if (b == null) vacio()
+        else Image(b, contentDescription = fallback, modifier = Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha.value },
+            contentScale = contentScale, alignment = alignment, filterQuality = androidx.compose.ui.graphics.FilterQuality.Medium)
+    }
+}
+
+@Composable
+private fun Iniciales(nombre: String) {
+    Box(Modifier.fillMaxSize().background(Brand.CardHi), contentAlignment = Alignment.Center) {
+        Text(iniciales(nombre), color = Brand.Muted, fontWeight = FontWeight.Bold, fontSize = 16.sp, textAlign = TextAlign.Center)
+    }
+}
+
+fun iniciales(nombre: String): String =
+    nombre.split(' ', ':', '|', '-').filter { it.isNotBlank() && it.first().isLetterOrDigit() }.take(2).joinToString("") { it.take(1).uppercase() }
+
+/** Logo de un canal: el de la lista, o sus iniciales sobre un color propio. */
+@Composable
+fun ChannelLogo(ch: Channel, modifier: Modifier, texto: TextUnit = 15.sp) {
+    Box(modifier.clip(Brand.Small).background(if (ch.logo == null) colorDe(ch.display) else Color(0x1FFFFFFF)), contentAlignment = Alignment.Center) {
+        RemoteImage(ch.logo, ch.display, Modifier.fillMaxSize().padding(if (ch.logo == null) 0.dp else 5.dp), max = 260) {
+            Text(iniciales(ch.display), color = Color.White, fontWeight = FontWeight.Bold, fontSize = texto)
         }
     }
 }

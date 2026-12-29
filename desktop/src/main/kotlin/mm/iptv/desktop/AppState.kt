@@ -21,7 +21,7 @@ import org.json.JSONObject
 
 /** Pestañas, en el mismo orden que la app Android. */
 enum class Tab(val label: String) {
-    HOME("Inicio"), LIVE("TV en vivo"), GUIDE("Guía de TV"), MY_VIEW("Mi vista"), MOVIES("Películas"), SERIES("Series"), LIBRARY("Biblioteca"),
+    HOME("Inicio"), LIVE("TV en vivo"), MY_VIEW("Mi historial"), MOVIES("Películas"), SERIES("Series"), LIBRARY("Biblioteca"),
     SEARCH("Buscar"), SETTINGS("Ajustes"),
 }
 
@@ -36,6 +36,13 @@ data class PlayRequest(
     val logo: String? = null,
 )
 
+sealed interface Ficha {
+    data class Pelicula(val movie: Movie) : Ficha
+    data class Serie(val series: Series) : Ficha
+}
+
+private val NACIONALES = listOf("tvn", "mega", "chilevision", "canal13", "13", "lared", "tvmas", "tv", "24horas", "cnnchile", "13c", "tntsports", "tvchile")
+
 class AppState {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
@@ -46,6 +53,8 @@ class AppState {
     /** Abrir Ajustes directamente en Licencia. */
     var abrirLicencia by mutableStateOf(false)
     var playing by mutableStateOf<PlayRequest?>(null)
+    /** Película o serie abierta: su ficha se muestra encima de la sección, que conserva su posición. */
+    var ficha by mutableStateOf<Ficha?>(null)
     var fullscreen by mutableStateOf(false)
     var status by mutableStateOf<String?>(null)
     var blockedMessage by mutableStateOf<String?>(null)
@@ -142,6 +151,20 @@ class AppState {
         val hidden = Config.hiddenCategories(Kind.SERIES)
         val adult = adultCategoryIds()
         return series.filter { it.categoryId !in hidden && it.categoryId !in adult }
+    }
+
+    /** Categorías con contenido para adultos o bloqueadas: nunca aparecen en el Inicio. */
+    private fun reservadas(cats: List<Category>) =
+        cats.filter { adultWords.containsMatchIn(it.name) || isLocked(it.id) }.map { it.id }.toSet()
+
+    val homeMovies: List<Movie> get() { val no = reservadas(movieCategoriesRaw); return visibleMovies.filter { it.categoryId !in no }.sortedByDescending { it.added } }
+    val homeSeries: List<Series> get() { val no = reservadas(seriesCategoriesRaw); return visibleSeries.filter { it.categoryId !in no }.sortedByDescending { it.modified } }
+    /** Canales de las categorías de Chile, los nacionales primero. */
+    val chileanChannels: List<Channel> get() {
+        val no = reservadas(rawCategories)
+        val cl = liveCategories().filter { it.name.contains("chile", ignoreCase = true) && it.id !in no }.map { it.id }.toSet()
+        return channels.filter { it.categoryId in cl }.distinctBy { Names.key(it.display) }
+            .sortedBy { c -> NACIONALES.indexOf(Names.key(c.display)).let { if (it < 0) NACIONALES.size else it } }
     }
 
     // ---------------- Control parental ----------------

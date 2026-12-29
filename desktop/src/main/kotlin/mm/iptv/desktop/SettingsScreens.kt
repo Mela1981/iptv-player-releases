@@ -85,9 +85,9 @@ fun SettingsHub(state: AppState) {
     androidx.compose.runtime.LaunchedEffect(state.abrirLicencia) { if (state.abrirLicencia) { page = Page.LICENCIA; state.abrirLicencia = false } }
     if (page != Page.HUB) {
         Column(Modifier.fillMaxSize()) {
-            Row(Modifier.fillMaxWidth().padding(start = 12.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { page = Page.HUB }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Volver", tint = Brand.Text) }
-                Text("Ajustes", color = Brand.Muted)
+            Row(Modifier.fillMaxWidth().padding(start = 24.dp, top = 16.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                BotonRedondo(Icons.AutoMirrored.Filled.ArrowBack, "Volver", fondo = Brand.Card, lado = 38.dp) { page = Page.HUB }
+                Text("Ajustes", color = Brand.Muted, modifier = Modifier.padding(start = 12.dp))
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when (page) {
@@ -119,17 +119,18 @@ fun SettingsHub(state: AppState) {
         Triple(Icons.Filled.VerifiedUser, "Licencia" to LicenciaRules.describir(Licencia.guardada, System.currentTimeMillis(), Licencia.gratisRestante), Page.LICENCIA),
         Triple(Icons.Filled.Info, "Acerca de" to "Versión, actualizaciones, licencia y ID del equipo", Page.ABOUT),
     )
-    LazyVerticalGrid(GridCells.Adaptive(420.dp), Modifier.fillMaxSize().padding(16.dp)) {
-        items(entries) { (icon, texts, target) ->
-            Row(
-                Modifier.padding(6.dp).fillMaxWidth().height(96.dp).background(Brand.Card, Brand.Shape).clickable { page = target }.padding(18.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(icon, null, tint = Brand.Red, modifier = Modifier.size(32.dp))
-                Spacer(Modifier.width(16.dp))
-                Column {
-                    Text(texts.first, color = Brand.Text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                    Text(texts.second, color = Brand.Muted, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    Column(Modifier.fillMaxSize().padding(horizontal = Margen)) {
+        Encabezado("Ajustes")
+        LazyVerticalGrid(GridCells.Adaptive(360.dp), Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            items(entries) { (icon, texts, target) ->
+                Row(Modifier.fillMaxWidth().height(104.dp).tocable(fondo = Brand.Card) { page = target }.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(50.dp).background(Color(0x24E10600), Brand.Shape), contentAlignment = Alignment.Center) { Icon(icon, null, tint = Color(0xFFFF4A42), modifier = Modifier.size(27.dp)) }
+                    Spacer(Modifier.width(18.dp))
+                    Column {
+                        Text(texts.first, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        Text(texts.second, color = Brand.Muted, fontSize = 13.sp, lineHeight = 17.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
                 }
             }
         }
@@ -351,7 +352,7 @@ private fun ChannelsPage(state: AppState) {
                 val isHidden = ch.id in hidden
                 val fav = ch.id in state.favorites
                 Row(Modifier.fillMaxWidth().padding(vertical = 2.dp).background(Brand.Card, Brand.Small).padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    RemoteImage(ch.logo, ch.name, Modifier.size(width = 52.dp, height = 34.dp))
+                    ChannelLogo(ch, Modifier.size(width = 52.dp, height = 36.dp))
                     Column(Modifier.weight(1f).padding(start = 12.dp)) {
                         Text(ch.name, color = if (isHidden) Brand.Muted else Brand.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(all[ch.categoryId] ?: "", color = Brand.Muted, fontSize = 12.sp, maxLines = 1)

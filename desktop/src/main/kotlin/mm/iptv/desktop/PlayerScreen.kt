@@ -26,6 +26,7 @@ import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.AspectRatio
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Audiotrack
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.FullscreenExit
@@ -84,6 +85,7 @@ enum class PlayerKey { UP, DOWN, LEFT, RIGHT, SPACE, ESC, FULLSCREEN, MUTE, LIST
 /** El manejador activo de teclas del reproductor; Main.kt le pasa las teclas de la ventana. */
 object PlayerKeys {
     @Volatile var handler: ((PlayerKey) -> Unit)? = null
+    @Volatile var escribiendo = false
 }
 
 @Composable
@@ -371,100 +373,98 @@ private fun ControlsBar(
     onQuality: (String) -> Unit,
 ) {
     val chNow = req.queue.firstOrNull { it.id == req.channelId }
-    val tNow = System.currentTimeMillis()
-    val now = chNow?.let { state.programsFor(it) }?.firstOrNull { it.start <= tNow && it.end > tNow }
-    Column(Modifier.fillMaxWidth().background(Brand.Surface).padding(horizontal = 16.dp, vertical = 10.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Volver", tint = Brand.Text) }
-            Column(Modifier.weight(1f).padding(start = 4.dp)) {
-                Text(req.title, color = Brand.Text, fontWeight = FontWeight.Bold, fontSize = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                val sub = status ?: now?.title
-                if (sub != null) Text(sub, color = if (status != null) Brand.Muted else Brand.Red, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            if (req.isLive) {
-                Text("EN VIVO", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold,
-                    modifier = Modifier.background(Brand.Red, Brand.Small).padding(horizontal = 8.dp, vertical = 3.dp))
-            }
+    val tNow = ahora()
+    val programs = chNow?.let { state.programsFor(it) }.orEmpty()
+    val now = programs.firstOrNull { it.start <= tNow && it.end > tNow }
+    Column(Modifier.fillMaxWidth().background(Brand.Surface)) {
+        // En vivo: avance del programa. Películas: barra para adelantar.
+        if (req.isLive) Avance(now?.avance(tNow) ?: 0f, Modifier.fillMaxWidth(), 3.dp, Color(0x1FFFFFFF))
+        else if (lengthMs > 0) Row(Modifier.padding(start = 22.dp, end = 22.dp, top = 6.dp).height(30.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(fmt(timeMs), color = Brand.Text, fontSize = 13.sp)
+            Slider(
+                value = (timeMs.toFloat() / lengthMs).coerceIn(0f, 1f), onValueChange = onSeekDrag, onValueChangeFinished = onSeekEnd,
+                colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Brand.Red, inactiveTrackColor = Color(0x33FFFFFF)),
+                modifier = Modifier.weight(1f).padding(horizontal = 14.dp),
+            )
+            Text(fmt(lengthMs), color = Brand.Muted, fontSize = 13.sp)
         }
-        if (!req.isLive && lengthMs > 0) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(fmt(timeMs), color = Brand.Muted, fontSize = 12.sp)
-                Slider(
-                    value = (timeMs.toFloat() / lengthMs).coerceIn(0f, 1f),
-                    onValueChange = onSeekDrag,
-                    onValueChangeFinished = onSeekEnd,
-                    colors = SliderDefaults.colors(thumbColor = Brand.Red, activeTrackColor = Brand.Red),
-                    modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
-                )
-                Text(fmt(lengthMs), color = Brand.Muted, fontSize = 12.sp)
-            }
-        }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (req.isLive) CtlButton(Icons.Filled.KeyboardArrowUp, "Canal +") { onZap(true) }
-            else CtlButton(Icons.Filled.Replay10, "−10 s") { player.controls().skipTime(-10_000) }
-            CtlButton(if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, if (isPlaying) "Pausa" else "Reproducir", primary = true, onClick = onToggle)
-            if (req.isLive) CtlButton(Icons.Filled.KeyboardArrowDown, "Canal −") { onZap(false) }
-            else CtlButton(Icons.Filled.Forward10, "+10 s") { player.controls().skipTime(10_000) }
-            if (req.isLive && req.queue.isNotEmpty()) CtlButton(Icons.AutoMirrored.Filled.List, "Canales", onClick = onList)
-            req.channelId?.let { id ->
-                val fav = id in state.favorites
-                CtlButton(if (fav) Icons.Filled.Star else Icons.Filled.StarBorder, "Favorito") { state.toggleFavorite(id) }
-            }
-            var copied by remember { mutableStateOf(false) }
-            CtlButton(Icons.Filled.Link, if (copied) "¡Copiado!" else "Copiar link") {
-                runCatching {
-                    java.awt.Toolkit.getDefaultToolkit().systemClipboard.setContents(java.awt.datatransfer.StringSelection(req.url), null)
-                    copied = true
+        Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            // Qué se está viendo
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                BotonRedondo(Icons.AutoMirrored.Filled.ArrowBack, "Volver", fondo = Brand.CardHi, onClick = onBack)
+                Spacer(Modifier.width(14.dp))
+                if (chNow != null) { ChannelLogo(chNow, Modifier.size(width = 64.dp, height = 44.dp)); Spacer(Modifier.width(14.dp)) }
+                Column {
+                    Text(req.title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp, lineHeight = 20.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    val sub = status ?: now?.let { "${it.title}, hasta las ${hhmm(it.end)}" } ?: if (req.isLive) "En vivo" else null
+                    if (sub != null) Text(sub, color = Brand.Muted, fontSize = 13.sp, lineHeight = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
-            LaunchedEffect(copied) { if (copied) { delay(2_000); copied = false } }
-            if (chNow != null && chNow.variants.size > 1) {
-                TrackMenu(Icons.Filled.HighQuality, "Calidad",
-                    items = { chNow.variants.mapIndexed { i, v -> i to Names.qualityLabel(v.name) + " · " + v.name } },
-                    selected = { chNow.variants.indexOfFirst { it.url == req.url } },
-                    onSelect = { i -> chNow.variants.getOrNull(i)?.let { v -> onQuality(v.url) } })
+            // Transporte
+            Row(Modifier.padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (req.isLive) BotonRedondo(Icons.Filled.KeyboardArrowUp, "Canal anterior", fondo = Brand.CardHi) { onZap(true) }
+                else BotonRedondo(Icons.Filled.Replay10, "Retroceder 10 segundos", fondo = Brand.CardHi) { player.controls().skipTime(-10_000) }
+                BotonRedondo(if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, if (isPlaying) "Pausa" else "Reproducir", fondo = Brand.Red, lado = 54.dp, onClick = onToggle)
+                if (req.isLive) BotonRedondo(Icons.Filled.KeyboardArrowDown, "Canal siguiente", fondo = Brand.CardHi) { onZap(false) }
+                else BotonRedondo(Icons.Filled.Forward10, "Avanzar 10 segundos", fondo = Brand.CardHi) { player.controls().skipTime(10_000) }
             }
-            TrackMenu(Icons.Filled.Audiotrack, "Audio",
-                items = { runCatching { player.audio().trackDescriptions().map { it.id() to it.description() } }.getOrDefault(emptyList()) },
-                selected = { runCatching { player.audio().track() }.getOrDefault(-1) },
-                onSelect = { runCatching { player.audio().setTrack(it) } })
-            TrackMenu(Icons.Filled.Subtitles, "Subtítulos",
-                items = { runCatching { player.subpictures().trackDescriptions().map { it.id() to it.description() } }.getOrDefault(emptyList()) },
-                selected = { runCatching { player.subpictures().track() }.getOrDefault(-1) },
-                onSelect = { runCatching { player.subpictures().setTrack(it) } })
-            TrackMenu(Icons.Filled.AspectRatio, "Aspecto",
-                items = { listOf(0 to "Original", 4 to "Estirar a la pantalla", 105 to "Zoom 105 %", 110 to "Zoom 110 %", 115 to "Zoom 115 %",
-                    125 to "Zoom 125 %", 133 to "Zoom 133 % (cine)", 1 to "Forzar 16:9", 2 to "Forzar 4:3", 3 to "Forzar 21:9") },
-                selected = { aspect },
-                onSelect = onAspect)
-            Spacer(Modifier.weight(1f))
-            IconButton(onClick = onMute) {
-                Icon(if (muted || volume == 0) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp, "Silenciar", tint = Brand.Text)
-            }
-            Slider(
-                value = volume.toFloat(), onValueChange = { onVolume(it.toInt()) }, valueRange = 0f..150f,
-                colors = SliderDefaults.colors(thumbColor = Brand.Red, activeTrackColor = Brand.Red),
-                modifier = Modifier.width(140.dp),
-            )
-            IconButton(onClick = onFullscreen) {
-                Icon(if (state.fullscreen) Icons.Filled.FullscreenExit else Icons.Filled.Fullscreen, "Pantalla completa", tint = Brand.Text)
+            // Herramientas
+            Row(Modifier.weight(1.25f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
+                if (req.isLive && req.queue.isNotEmpty()) CtlButton(Icons.AutoMirrored.Filled.List, "Canales", onClick = onList)
+                req.channelId?.let { id ->
+                    val fav = id in state.favorites
+                    CtlButton(if (fav) Icons.Filled.Star else Icons.Filled.StarBorder, "Favorito", activo = fav) { state.toggleFavorite(id) }
+                }
+                if (chNow != null && chNow.variants.size > 1) {
+                    TrackMenu(Icons.Filled.HighQuality, "Calidad",
+                        items = { chNow.variants.mapIndexed { i, v -> i to Names.qualityLabel(v.name) + " · " + v.name } },
+                        selected = { chNow.variants.indexOfFirst { it.url == req.url } },
+                        onSelect = { i -> chNow.variants.getOrNull(i)?.let { v -> onQuality(v.url) } })
+                }
+                TrackMenu(Icons.Filled.Audiotrack, "Audio",
+                    items = { runCatching { player.audio().trackDescriptions().map { it.id() to it.description() } }.getOrDefault(emptyList()) },
+                    selected = { runCatching { player.audio().track() }.getOrDefault(-1) },
+                    onSelect = { runCatching { player.audio().setTrack(it) } })
+                TrackMenu(Icons.Filled.Subtitles, "Subtítulos",
+                    items = { runCatching { player.subpictures().trackDescriptions().map { it.id() to it.description() } }.getOrDefault(emptyList()) },
+                    selected = { runCatching { player.subpictures().track() }.getOrDefault(-1) },
+                    onSelect = { runCatching { player.subpictures().setTrack(it) } })
+                TrackMenu(Icons.Filled.AspectRatio, "Aspecto",
+                    items = { listOf(0 to "Original", 4 to "Estirar a la pantalla", 105 to "Zoom 105 %", 110 to "Zoom 110 %", 115 to "Zoom 115 %",
+                        125 to "Zoom 125 %", 133 to "Zoom 133 % (cine)", 1 to "Forzar 16:9", 2 to "Forzar 4:3", 3 to "Forzar 21:9") },
+                    selected = { aspect },
+                    onSelect = onAspect)
+                var copied by remember { mutableStateOf(false) }
+                CtlButton(Icons.Filled.Link, if (copied) "¡Copiado!" else "Copiar link") {
+                    runCatching {
+                        java.awt.Toolkit.getDefaultToolkit().systemClipboard.setContents(java.awt.datatransfer.StringSelection(req.url), null)
+                        copied = true
+                    }
+                }
+                LaunchedEffect(copied) { if (copied) { delay(2_000); copied = false } }
+                IconButton(onClick = onMute) {
+                    Icon(if (muted || volume == 0) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp, "Silenciar", tint = Brand.Text)
+                }
+                Slider(
+                    value = volume.toFloat(), onValueChange = { onVolume(it.toInt()) }, valueRange = 0f..150f,
+                    colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Color.White, inactiveTrackColor = Color(0x33FFFFFF)),
+                    modifier = Modifier.width(96.dp),
+                )
+                Spacer(Modifier.width(8.dp))
+                BotonRedondo(if (state.fullscreen) Icons.Filled.FullscreenExit else Icons.Filled.Fullscreen, "Pantalla completa", fondo = Brand.CardHi, onClick = onFullscreen)
             }
         }
     }
 }
 
 @Composable
-private fun CtlButton(icon: ImageVector, label: String, primary: Boolean = false, onClick: () -> Unit) {
-    Row(
-        Modifier
-            .background(if (primary) Brand.Red else Brand.Card, Brand.Small)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+private fun CtlButton(icon: ImageVector, label: String, activo: Boolean = false, onClick: () -> Unit) {
+    Column(
+        Modifier.width(66.dp).tocable(Brand.Small, borde = false, onClick = onClick).padding(vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Icon(icon, label, tint = Color.White, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(6.dp))
-        Text(label, color = Color.White, fontSize = 13.sp)
+        Icon(icon, null, tint = if (activo) Brand.Red else Color.White, modifier = Modifier.size(22.dp))
+        Text(label, color = Brand.Muted, fontSize = 10.sp, lineHeight = 13.sp, maxLines = 1)
     }
 }
 
@@ -481,11 +481,11 @@ private fun TrackMenu(
     var sel by remember { mutableIntStateOf(-1) }
     Box {
         CtlButton(icon, label) { list = items(); sel = selected(); open = true }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.background(Brand.CardHi)) {
             if (list.isEmpty()) DropdownMenuItem(text = { Text("No hay opciones") }, onClick = { open = false })
             list.forEach { (id, name) ->
                 DropdownMenuItem(
-                    text = { Text((if (id == sel) "✓ " else "   ") + name.ifBlank { "Pista $id" }) },
+                    text = { Text(name.ifBlank { "Pista $id" }, color = if (id == sel) Color(0xFFFF5A52) else Brand.Text, fontWeight = if (id == sel) FontWeight.Bold else FontWeight.Normal) },
                     onClick = { onSelect(id); open = false },
                 )
             }
@@ -506,28 +506,32 @@ private fun ChannelSidePanel(
         val i = queue.indexOfFirst { it.id == currentId }
         if (i > 2) listState.scrollToItem(i - 2)
     }
-    Column(Modifier.width(360.dp).fillMaxHeight().background(Brand.Surface)) {
-        Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Canales", color = Brand.Text, fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.weight(1f))
-            Text("Cerrar", color = Brand.Red, modifier = Modifier.clickable(onClick = onClose).padding(6.dp))
+    var q by remember { mutableStateOf("") }
+    val lista = if (q.isBlank()) queue else queue.filter { it.display.contains(q, true) }
+    Column(Modifier.width(372.dp).fillMaxHeight().background(Brand.Surface).padding(horizontal = 12.dp)) {
+        Row(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            SearchBox(q, { q = it }, "Buscar canal", Modifier.weight(1f))
+            Spacer(Modifier.width(10.dp))
+            BotonRedondo(Icons.Filled.Close, "Cerrar", fondo = Brand.CardHi, lado = 36.dp, onClick = onClose)
         }
         LazyColumn(state = listState) {
-            itemsIndexed(queue, key = { _, c -> c.id }) { _, ch ->
-                val tn = System.currentTimeMillis()
+            itemsIndexed(lista, key = { _, c -> c.id }) { _, ch ->
+                val tn = ahora()
                 val now = state.programsFor(ch).firstOrNull { it.start <= tn && it.end > tn }
+                val on = ch.id == currentId
                 Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .background(if (ch.id == currentId) Brand.RedDark else Color.Transparent)
-                        .clickable { onPick(ch) }
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    Modifier.fillMaxWidth().padding(vertical = 2.dp).height(62.dp).tocable(Brand.Small, if (on) Brand.CardHi else Color.Transparent, borde = false) { onPick(ch) },
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(ch.number.toString(), color = Brand.Muted, fontSize = 12.sp, modifier = Modifier.width(44.dp))
-                    RemoteImage(ch.logo, ch.display, Modifier.size(width = 48.dp, height = 32.dp))
-                    Column(Modifier.padding(start = 10.dp)) {
-                        Text(ch.display, color = Brand.Text, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        if (now != null) Text(now.title, color = Brand.Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Box(Modifier.width(4.dp).height(30.dp).background(if (on) Brand.Red else Color.Transparent, Pildora))
+                    Spacer(Modifier.width(8.dp))
+                    ChannelLogo(ch, Modifier.size(width = 58.dp, height = 40.dp))
+                    Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                        Text(ch.display, color = Color.White, fontSize = 14.sp, lineHeight = 18.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (now != null) {
+                            Text(now.title, color = Brand.Muted, fontSize = 12.sp, lineHeight = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Avance(now.avance(tn), Modifier.fillMaxWidth().padding(top = 4.dp).height(3.dp))
+                        }
                     }
                 }
             }

@@ -4,6 +4,11 @@
 package mm.iptv.desktop
 
 import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -48,30 +53,27 @@ private enum class LoginMode(val label: String) { XTREAM("Xtream Codes"), M3U("L
 
 @Composable
 fun LoginScreen(state: AppState) {
-    Box(Modifier.fillMaxSize().background(Brand.Black), contentAlignment = Alignment.Center) {
-        Column(Modifier.widthIn(max = 620.dp).fillMaxWidth().padding(32.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                MmLogo(56.dp)
-                Spacer(Modifier.width(14.dp))
-                Text("MM IPTV", color = Brand.Text, fontSize = 34.sp, fontWeight = FontWeight.Bold)
+    BoxWithConstraints(Modifier.fillMaxSize().background(Brand.Black)) {
+        val ancho = maxWidth >= 1000.dp
+        Row(Modifier.fillMaxSize()) {
+            if (ancho) Box(Modifier.weight(1f).fillMaxHeight().background(Brush.radialGradient(listOf(Color(0xFF5A0B08), Color(0xFF1B0807), Brand.Black)))) {
+                Column(Modifier.align(Alignment.CenterStart).padding(horizontal = 72.dp)) {
+                    MmLogo(120.dp, fondo = false)
+                    Spacer(Modifier.height(18.dp))
+                    Text("Tu TV,\ntambién en el PC", color = Color.White, fontSize = 46.sp, lineHeight = 52.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(16.dp))
+                    Text("Agrega tu propia lista y mira tus canales, películas y series con la misma experiencia de tu TV Box.", color = Color(0xFFD5D7DD), fontSize = 16.sp, lineHeight = 24.sp, modifier = Modifier.widthIn(max = 440.dp))
+                }
             }
-            Spacer(Modifier.height(28.dp))
-            Column(Modifier.fillMaxWidth().background(Brand.Card, Brand.Shape).padding(24.dp)) {
-                SourceForm(existing = null, onDone = { state.addSource(it) }, onCancel = null)
+            Box(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()), contentAlignment = Alignment.Center) {
+                Column(Modifier.widthIn(max = 520.dp).fillMaxWidth().padding(32.dp)) {
+                    if (!ancho) { MmLogo(72.dp, fondo = false); Spacer(Modifier.height(8.dp)) }
+                    Text("Agrega tu lista", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+                    Text("Pega el enlace o el mensaje de tu proveedor en la primera casilla: los datos se llenan solos.", color = Brand.Muted, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(top = 4.dp, bottom = 20.dp))
+                    SourceForm(existing = null, onDone = { state.addSource(it) }, onCancel = null)
+                    Text("MM IPTV no incluye canales. ID ${Config.deviceId}, versión ${Config.version}", color = Color(0xFF7C808B), fontSize = 12.sp, modifier = Modifier.padding(top = 22.dp))
+                }
             }
-            Spacer(Modifier.height(24.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Filled.VerifiedUser, null, tint = Brand.Green, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("Conexión segura", color = Brand.Muted)
-            }
-            Spacer(Modifier.height(4.dp))
-            Text(
-                "ID ${Config.deviceId} · Versión ${Config.version}",
-                color = Brand.Muted, fontFamily = FontFamily.Monospace,
-                modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-            )
         }
     }
 }

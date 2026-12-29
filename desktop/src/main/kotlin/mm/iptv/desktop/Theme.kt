@@ -15,6 +15,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -22,13 +25,13 @@ import androidx.compose.ui.unit.dp
 object Brand {
     val Red = Color(0xFFE10600)
     val RedDark = Color(0xFF8E0400)
-    val Black = Color(0xFF050505)
-    val Surface = Color(0xFF0E0E10)
-    val Card = Color(0xFF17171A)
-    val CardHi = Color(0xFF222227)
+    val Black = Color(0xFF0A0B0E)
+    val Surface = Color(0xFF0D0E12)
+    val Card = Color(0xFF15171C)
+    val CardHi = Color(0xFF22252D)
     val Line = Color(0xFF2A2A2E)
     val Text = Color(0xFFF2F2F2)
-    val Muted = Color(0xFFA0A0A8)
+    val Muted = Color(0xFFA7ABB5)
     val Green = Color(0xFF3FBF6A)
     val Shape = RoundedCornerShape(14.dp)
     val Small = RoundedCornerShape(10.dp)
@@ -54,15 +57,18 @@ fun MmTheme(content: @Composable () -> Unit) {
     )
 }
 
-/** Logo MM IPTV: pantalla roja con botón de reproducir, sobre negro con borde rojo. */
+/** Logo MM IPTV: televisor con antena y la M, el mismo de la app Android. */
 @Composable
-fun MmLogo(size: Dp = 40.dp) {
+fun MmLogo(size: Dp = 40.dp, fondo: Boolean = true) {
     Canvas(Modifier.size(size)) {
-        val k = this.size.width / 48f
-        drawRoundRect(Brand.Red, Offset(2 * k, 2 * k), Size(44 * k, 44 * k), CornerRadius(8 * k))
-        drawRoundRect(Color(0xFF0B0B0B), Offset(5 * k, 5 * k), Size(38 * k, 38 * k), CornerRadius(6 * k))
-        drawRect(Brand.Red, Offset(11 * k, 14 * k), Size(26 * k, 20 * k))
-        val p = Path().apply { moveTo(21 * k, 19 * k); lineTo(21 * k, 29 * k); lineTo(29.5f * k, 24 * k); close() }
-        drawPath(p, Color.White)
+        val k = this.size.width / 512f
+        if (fondo) drawRoundRect(Color(0xFF0B0B0D), size = this.size, cornerRadius = CornerRadius(115 * k))
+        fun trazo(w: Float) = Stroke(w * k, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        drawPath(Path().apply { moveTo(186 * k, 104 * k); lineTo(256 * k, 184 * k); lineTo(326 * k, 104 * k) }, Color.White, style = trazo(26f))
+        drawRoundRect(Color.White, Offset(92 * k, 184 * k), Size(328 * k, 230 * k), CornerRadius(44 * k), style = trazo(28f))
+        drawPath(
+            Path().apply { moveTo(180 * k, 354 * k); lineTo(180 * k, 244 * k); lineTo(256 * k, 316 * k); lineTo(332 * k, 244 * k); lineTo(332 * k, 354 * k) },
+            Brand.Red, style = trazo(42f),
+        )
     }
 }
