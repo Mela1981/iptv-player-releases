@@ -7,7 +7,7 @@ g.moveTo(900, 900); g.scroll(-1500); foto('w03-filas', 2)
 g.scroll(3000); time.sleep(1); rel(300, 39); foto('w04-inicio-peliculas', 3)
 rel(46, 268-23); time.sleep(3); rel(500, 250); time.sleep(2); foto('w05-ficha', 1)
 # Película: reproducir, adelantar y volver
-rel(640, 440, 9); foto('w06-pelicula', 1)
+rel(478, 426, 9); foto('w06-pelicula', 1)
 g.moveTo(960, 960); time.sleep(.5); clic(960, 957); foto('w07-adelantada', 4)
 g.press('f'); foto('w08-completa', 6); g.press('esc'); foto('w09-vuelta', 3); g.press('esc'); foto('w10-ficha-despues', 2); g.press('esc'); time.sleep(1)
 rel(46, 183, 3); rel(900, 480, 9); foto('w11-canal', 1)

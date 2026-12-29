@@ -533,6 +533,7 @@ private fun ChannelSidePanel(
 
 @Composable
 private fun MissingVlc(onBack: () -> Unit) {
+    DisposableEffect(Unit) { PlayerKeys.handler = { if (it == PlayerKey.ESC) onBack() }; onDispose { PlayerKeys.handler = null } }
     Column(Modifier.fillMaxSize().background(Brand.Black).padding(48.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
         Text("Falta el motor de video", color = Brand.Text, fontSize = 24.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(12.dp))

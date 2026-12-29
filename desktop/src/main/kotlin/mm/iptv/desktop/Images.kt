@@ -45,7 +45,9 @@ object Images {
 
     private fun key(url: String, max: Int) = "$max|$url"
     fun cached(url: String, max: Int): ImageBitmap? = cache[key(url, max)]
-    fun isKnown(url: String, max: Int) = cache.containsKey(key(url, max))
+    private val fallas = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    private fun reciente(k: String) = (fallas[k] ?: 0L) > System.currentTimeMillis() - 60_000L
+    fun isKnown(url: String, max: Int) = key(url, max).let { cache.containsKey(it) || reciente(it) }
 
     /** Baja la imagen y la guarda ya reducida: un póster original puede pesar varios MB en memoria. */
     suspend fun load(url: String, max: Int): ImageBitmap? {
@@ -58,7 +60,8 @@ object Images {
                 }
             }
         }
-        cache[k] = img
+        // Si falló (red lenta o servidor ocupado) no se da por perdida: se vuelve a intentar más tarde
+        if (img != null) { cache[k] = img; fallas.remove(k) } else fallas[k] = System.currentTimeMillis()
         return img
     }
 
@@ -99,7 +102,7 @@ fun RemoteImage(
     val alpha = remember(url, max) { androidx.compose.animation.core.Animatable(if (bitmap != null) 1f else 0f) }
     LaunchedEffect(url, max) {
         if (url != null && bitmap == null && !Images.isKnown(url, max)) {
-            bitmap = Images.load(url, max)
+            bitmap = Images.load(url, max) ?: run { kotlinx.coroutines.delay(2_500); Images.load(url, max) }
             alpha.animateTo(1f, androidx.compose.animation.core.tween(220))
         }
     }

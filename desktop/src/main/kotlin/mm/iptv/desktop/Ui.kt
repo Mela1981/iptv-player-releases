@@ -59,7 +59,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
-import java.util.Locale
 
 /** Margen lateral de todas las secciones. */
 val Margen = 32.dp
@@ -90,6 +89,13 @@ fun Modifier.tocable(
 
 fun hhmm(ms: Long): String = SimpleDateFormat("HH:mm").format(Date(ms))
 
+private val DIAS = listOf("Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo")
+private val MESES = listOf("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre")
+
+/** Los nombres van aquí porque el Java que se incluye en el instalador solo trae los de inglés. */
+fun fechaLarga(ms: Long): String = java.time.Instant.ofEpochMilli(ms).atZone(java.time.ZoneId.systemDefault())
+    .let { "${DIAS[it.dayOfWeek.value - 1]} ${it.dayOfMonth} de ${MESES[it.monthValue - 1]}" }
+
 /** Hora actual, se mueve cada minuto. */
 @Composable
 fun ahora(): Long {
@@ -103,7 +109,7 @@ fun Reloj() {
     val t = ahora()
     Column(horizontalAlignment = Alignment.End) {
         Text(hhmm(t), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, lineHeight = 22.sp)
-        Text(SimpleDateFormat("EEEE d 'de' MMMM", Locale("es", "CL")).format(Date(t)).replaceFirstChar { it.uppercase() }, color = Brand.Muted, fontSize = 12.sp, lineHeight = 15.sp)
+        Text(fechaLarga(t), color = Brand.Muted, fontSize = 12.sp, lineHeight = 15.sp)
     }
 }
 

@@ -11,7 +11,7 @@ subprocess.run('ffmpeg -loglevel error -y -loop 1 -i escena.jpg -f lavfi -i sine
 subprocess.run('ffmpeg -loglevel error -y -i video.mp4 -c copy -f mpegts video.ts', shell=True, check=True)
 import threading; threading.Thread(target=servidor.S(('127.0.0.1', 8000), servidor.H).serve_forever, daemon=True).start()
 os.makedirs('fotos', exist_ok=True); W, H = g.size(); print('pantalla', W, H)
-exe = glob.glob('../build/compose/binaries/main/app/*/MM IPTV.exe')[0]; p = subprocess.Popen([exe])
+exe = glob.glob('../build/compose/binaries/main/app/*/MM IPTV.exe')[0]; print('VLC del equipo:', glob.glob(r'C:\Program Files*\VideoLAN\VLC\libvlc.dll')); p = subprocess.Popen([exe])
 def foto(n, t=1.5):
     time.sleep(t); im = ImageGrab.grab().convert('RGB'); im.thumbnail((1100, 1100)); im.save(f'fotos/{n}.jpg', quality=62)
 def clic(x, y, t=.4): g.moveTo(x, y); time.sleep(.3); g.click(); time.sleep(t)

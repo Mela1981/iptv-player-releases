@@ -130,8 +130,8 @@ fun HomeScreen(state: AppState) {
                     if (chile.isNotEmpty()) item(key = "chile") { FilaCanales(state, "Ahora en Chile", chile, now) }
                     if (favoritos.isNotEmpty()) item(key = "favoritos") { FilaCanales(state, "Tus canales favoritos", favoritos, now) }
                 }
-                filaPosters("pelis", if (sec == Seccion.PELIS) "Estrenos" else "Películas", filaPelis.take(24), state, if (sec == Seccion.NINOS) null else ({ state.tab = Tab.MOVIES }))
-                filaPosters("series", if (sec == Seccion.SERIES) "Novedades" else "Series", filaSeries.take(24), state, if (sec == Seccion.NINOS) null else ({ state.tab = Tab.SERIES }))
+                filaPosters("pelis", if (sec == Seccion.PELIS) "Lo más nuevo" else "Películas", filaPelis.take(24), state, if (sec == Seccion.NINOS) null else ({ state.tab = Tab.MOVIES }))
+                filaPosters("series", if (sec == Seccion.SERIES) "Lo más nuevo" else "Series", filaSeries.take(24), state, if (sec == Seccion.NINOS) null else ({ state.tab = Tab.SERIES }))
                 // En cada sección, una fila por categoría del proveedor
                 if (sec == Seccion.PELIS) catPelis.mapNotNull { c -> filaPelis.filter { (it.ficha as Ficha.Pelicula).movie.categoryId == c.id }.take(20).takeIf { it.size > 3 }?.let { c to it } }.take(8)
                     .forEach { (c, l) -> filaPosters("p" + c.id, c.name, l, state, null) }
