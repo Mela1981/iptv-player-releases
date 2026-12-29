@@ -47,6 +47,7 @@ fun main() {
             icon = painterResource("mm.png"),
             // "Preview": si no, las flechas se van a mover el foco entre botones y no cambian de canal
             onPreviewKeyEvent = { e ->
+                runCatching { java.io.File(System.getProperty("java.io.tmpdir"), "mmteclas.txt").appendText("${e.type} ${e.key.nativeKeyCode} ${e.key} h=${PlayerKeys.handler != null} esc=${PlayerKeys.escribiendo}\n") }
                 val handler = PlayerKeys.handler
                 if (handler == null && e.type == KeyEventType.KeyDown && e.key == Key.Escape && state.ficha != null) {
                     state.ficha = null
