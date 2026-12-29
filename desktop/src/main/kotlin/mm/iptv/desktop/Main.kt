@@ -39,7 +39,12 @@ fun main() {
         // Al salir de pantalla completa, la ventana vuelve a como estaba
         var antes by remember { androidx.compose.runtime.mutableStateOf(WindowPlacement.Maximized) }
         LaunchedEffect(state.fullscreen) {
-            if (state.fullscreen) { antes = windowState.placement; windowState.placement = WindowPlacement.Fullscreen }
+            if (state.fullscreen) {
+                antes = windowState.placement
+                // Windows no tapa la barra de tareas si se pasa directo desde una ventana maximizada
+                if (antes == WindowPlacement.Maximized) { windowState.placement = WindowPlacement.Floating; kotlinx.coroutines.delay(120) }
+                windowState.placement = WindowPlacement.Fullscreen
+            }
             else if (windowState.placement == WindowPlacement.Fullscreen) windowState.placement = antes
         }
         Window(
@@ -47,7 +52,8 @@ fun main() {
             state = windowState,
             title = "MM IPTV",
             icon = painterResource("mm.png"),
-            onKeyEvent = { e ->
+            // "Preview": si no, las flechas se van a mover el foco entre botones y no cambian de canal
+            onPreviewKeyEvent = { e ->
                 val handler = PlayerKeys.handler
                 if (handler == null && e.type == KeyEventType.KeyDown && e.key == Key.Escape && state.ficha != null) {
                     state.ficha = null

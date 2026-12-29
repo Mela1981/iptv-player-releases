@@ -71,9 +71,12 @@ fun MainScreen(state: AppState) {
     Column(Modifier.fillMaxSize().background(Brand.Black)) {
         Row(Modifier.weight(1f).fillMaxWidth()) {
             // ---- Menú lateral, el mismo de la app en TV ----
-            Column(Modifier.width(92.dp).fillMaxHeight().background(Brand.Surface).padding(vertical = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                MarcaMm(58.dp)
-                Spacer(Modifier.height(16.dp))
+            BoxWithConstraints(Modifier.width(92.dp).fillMaxHeight().background(Brand.Surface)) {
+            val bajo = maxHeight < 740.dp
+            CompositionLocalProvider(MenuBajo provides bajo) {
+            Column(Modifier.fillMaxSize().padding(vertical = if (bajo) 6.dp else 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                MarcaMm(if (bajo) 46.dp else 58.dp)
+                Spacer(Modifier.height(if (bajo) 6.dp else 16.dp))
                 railTabs.filter { xtream || (it != Tab.MOVIES && it != Tab.SERIES) }.forEach { t ->
                     RailItem(t.icon(), if (t == Tab.MY_VIEW) "Historial" else t.label, state.tab == t) { state.ficha = null; state.tab = t }
                 }
@@ -81,6 +84,8 @@ fun MainScreen(state: AppState) {
                 RailItem(Icons.Filled.Search, "Buscar", state.tab == Tab.SEARCH) { state.ficha = null; state.tab = Tab.SEARCH }
                 MasMenu(state)
                 RailItem(Icons.Filled.Settings, "Ajustes", state.tab == Tab.SETTINGS) { state.ficha = null; state.tab = Tab.SETTINGS }
+            }
+            }
             }
             Box(Modifier.weight(1f).fillMaxHeight()) {
                 when (state.tab) {
@@ -153,12 +158,15 @@ private fun MenuEntry(label: String, icon: ImageVector, onClick: () -> Unit) = D
     onClick = onClick,
 )
 
+/** En ventanas de poca altura el menú se compacta para que quepa entero. */
+private val MenuBajo = compositionLocalOf { false }
+
 @Composable
 fun RailItem(icon: ImageVector, label: String, selected: Boolean, onClick: () -> Unit) {
     Column(
-        Modifier.padding(vertical = 2.dp).width(78.dp)
+        Modifier.padding(vertical = if (MenuBajo.current) 0.dp else 2.dp).width(78.dp)
             .tocable(RoundedCornerShape(14.dp), if (selected) Brand.CardHi else Color.Transparent, if (selected) Brand.CardHi else Brand.Card, borde = false, onClick = onClick)
-            .padding(vertical = 8.dp),
+            .padding(vertical = if (MenuBajo.current) 6.dp else 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Icon(icon, null, tint = if (selected) Brand.Red else Color(0xFFC4C7CF), modifier = Modifier.size(25.dp))
