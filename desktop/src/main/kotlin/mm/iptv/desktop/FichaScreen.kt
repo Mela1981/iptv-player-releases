@@ -65,7 +65,9 @@ fun FichaScreen(state: AppState, ficha: Ficha, onBack: () -> Unit) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 28.dp)) {
             item {
                 Box(Modifier.fillMaxWidth().heightIn(min = 500.dp)) {
-                    Box(Modifier.matchParentSize()) { FondoAncho(if (d.backdrop != null) d else d.copy(poster = d.poster)) }
+                    Box(Modifier.matchParentSize()) { FondoAncho(d)
+                        // La ficha lleva más texto que la portada: se oscurece también el centro
+                        Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.horizontalGradient(0.3f to Color(0xD90A0B0E), 0.62f to Color(0x990A0B0E), 0.95f to Color.Transparent))) }
                     Row(Modifier.padding(start = Margen + 28.dp, end = Margen, top = 92.dp, bottom = 20.dp).align(Alignment.BottomStart)) {
                         if (d.backdrop != null) RemoteImage(d.poster, d.title, Modifier.width(220.dp).aspectRatio(2f / 3f).clip(RoundedCornerShape(14.dp)), ContentScale.Crop, max = 600)
                         Column(Modifier.padding(start = if (d.backdrop != null) 32.dp else 0.dp).widthIn(max = 640.dp)) {

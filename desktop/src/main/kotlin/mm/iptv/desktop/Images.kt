@@ -118,8 +118,13 @@ private fun Iniciales(nombre: String) {
     }
 }
 
-fun iniciales(nombre: String): String =
-    nombre.split(' ', ':', '|', '-').filter { it.isNotBlank() && it.first().isLetterOrDigit() }.take(2).joinToString("") { it.take(1).uppercase() }
+/** "TVN" → TVN, "Canal 13" → 13, "Austral TV" → AT. */
+fun iniciales(nombre: String): String {
+    val p = nombre.split(' ', ':', '|', '-').filter { it.isNotBlank() && it.first().isLetterOrDigit() }
+        .let { l -> if (l.size > 1 && l[0].equals("canal", true)) l.drop(1) else l }
+    if (p.size == 1) return if (p[0].length <= 4) p[0].uppercase() else p[0].take(1).uppercase()
+    return p.take(2).joinToString("") { if (it.all(Char::isDigit)) it.take(2) else it.take(1).uppercase() }
+}
 
 /** Logo de un canal: el de la lista, o sus iniciales sobre un color propio. */
 @Composable

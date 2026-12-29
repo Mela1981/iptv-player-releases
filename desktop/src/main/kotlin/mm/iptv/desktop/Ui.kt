@@ -12,6 +12,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -44,6 +46,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -175,6 +178,32 @@ fun SearchBox(value: String, onChange: (String) -> Unit, hint: String, modifier:
 fun Avance(p: Float, modifier: Modifier = Modifier, alto: Dp = 3.dp, fondo: Color = Color(0x33FFFFFF)) {
     Box(modifier.height(alto).clip(Pildora).background(fondo)) {
         Box(Modifier.fillMaxHeight().fillMaxWidth(p.coerceIn(0f, 1f)).background(Brand.Red))
+    }
+}
+
+/** Barra para arrastrar (volumen, posición): fina, con un punto blanco que aparece al pasar el mouse. */
+@Composable
+fun Deslizador(valor: Float, onChange: (Float) -> Unit, modifier: Modifier = Modifier, color: Color = Color.White, onEnd: () -> Unit = {}) {
+    val src = remember { MutableInteractionSource() }
+    val hover by src.collectIsHoveredAsState()
+    val cambiar by rememberUpdatedState(onChange)
+    val fin by rememberUpdatedState(onEnd)
+    BoxWithConstraints(
+        modifier.height(24.dp).hoverable(src).pointerHoverIcon(PointerIcon.Hand).pointerInput(Unit) {
+            awaitPointerEventScope {
+                while (true) {
+                    val abajo = awaitFirstDown()
+                    cambiar((abajo.position.x / size.width).coerceIn(0f, 1f))
+                    drag(abajo.id) { it.consume(); cambiar((it.position.x / size.width).coerceIn(0f, 1f)) }
+                    fin()
+                }
+            }
+        },
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        val v = valor.coerceIn(0f, 1f)
+        Box(Modifier.fillMaxWidth().height(if (hover) 6.dp else 4.dp).clip(Pildora).background(Color(0x33FFFFFF))) { Box(Modifier.fillMaxHeight().fillMaxWidth(v).background(color)) }
+        Box(Modifier.offset(x = (maxWidth - 14.dp) * v).size(14.dp).clip(CircleShape).background(if (hover) Color.White else Color.Transparent))
     }
 }
 

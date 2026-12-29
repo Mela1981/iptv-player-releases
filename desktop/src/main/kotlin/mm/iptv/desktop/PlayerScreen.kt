@@ -381,11 +381,7 @@ private fun ControlsBar(
         if (req.isLive) Avance(now?.avance(tNow) ?: 0f, Modifier.fillMaxWidth(), 3.dp, Color(0x1FFFFFFF))
         else if (lengthMs > 0) Row(Modifier.padding(start = 22.dp, end = 22.dp, top = 6.dp).height(30.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(fmt(timeMs), color = Brand.Text, fontSize = 13.sp)
-            Slider(
-                value = (timeMs.toFloat() / lengthMs).coerceIn(0f, 1f), onValueChange = onSeekDrag, onValueChangeFinished = onSeekEnd,
-                colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Brand.Red, inactiveTrackColor = Color(0x33FFFFFF)),
-                modifier = Modifier.weight(1f).padding(horizontal = 14.dp),
-            )
+            Deslizador(timeMs.toFloat() / lengthMs, onSeekDrag, Modifier.weight(1f).padding(horizontal = 14.dp), Brand.Red, onSeekEnd)
             Text(fmt(lengthMs), color = Brand.Muted, fontSize = 13.sp)
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -445,12 +441,8 @@ private fun ControlsBar(
                 IconButton(onClick = onMute) {
                     Icon(if (muted || volume == 0) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp, "Silenciar", tint = Brand.Text)
                 }
-                Slider(
-                    value = volume.toFloat(), onValueChange = { onVolume(it.toInt()) }, valueRange = 0f..150f,
-                    colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Color.White, inactiveTrackColor = Color(0x33FFFFFF)),
-                    modifier = Modifier.width(96.dp),
-                )
-                Spacer(Modifier.width(8.dp))
+                Deslizador(volume / 150f, { onVolume((it * 150).toInt()) }, Modifier.width(92.dp))
+                Spacer(Modifier.width(14.dp))
                 BotonRedondo(if (state.fullscreen) Icons.Filled.FullscreenExit else Icons.Filled.Fullscreen, "Pantalla completa", fondo = Brand.CardHi, onClick = onFullscreen)
             }
         }
