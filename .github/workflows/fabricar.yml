@@ -157,4 +157,4 @@ jobs:
           sudo apt-get install -yq xvfb openbox xdotool xclip imagemagick ffmpeg vlc python3-pil fonts-dejavu fonts-open-sans >/dev/null
           echo "127.0.0.1 licencias.mme.cl" | sudo tee -a /etc/hosts >/dev/null
       - name: Fotos
-        run: bash fabrica/vista/vista.sh
+        run: bash desktop/vista/vista.sh
