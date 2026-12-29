@@ -8,7 +8,7 @@ python3 servidor.py & sleep 1
 Xvfb :9 -screen 0 1366x768x24 >/dev/null 2>&1 & sleep 1; openbox >/dev/null 2>&1 & sleep 1
 C="$HOME/.config/MM IPTV"; mkdir -p "$C"
 foto() { sleep "${2:-1.5}"; import -window root "fotos/$1.png"; }
-abrir() { (cd .. && gradle run --no-daemon -q > vista/app.log 2>&1) & for i in $(seq 60); do W=$(xdotool search --name '^MM IPTV$' | tail -1); [ -n "$W" ] && break; sleep 2; done; sleep 6; W=$(xdotool search --name '^MM IPTV$' | tail -1); eval "$(xdotool getwindowgeometry --shell "$W")"; echo "ventana $X $Y $WIDTH $HEIGHT"; }
+abrir() { (cd .. && gradle run --no-daemon -q > vista/app.log 2>&1) & for i in $(seq 60); do W=$(xdotool search --name '^MM IPTV$' | tail -1); [ -n "$W" ] && break; sleep 2; done; sleep 6; W=$(xdotool search --name '^MM IPTV$' | tail -1); eval "$(xdotool getwindowgeometry --shell "$W")"; X=0; Y=19; echo "ventana $X $Y $WIDTH $HEIGHT"; }
 ir() { xdotool mousemove $((X+$1)) $((Y+$2)); sleep .4; }
 clic() { ir "$1" "$2"; xdotool click 1; }
 abajo() { clic_y=$((HEIGHT-$1)); }

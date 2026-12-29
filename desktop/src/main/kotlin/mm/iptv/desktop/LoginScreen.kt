@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -58,7 +59,7 @@ fun LoginScreen(state: AppState) {
         Row(Modifier.fillMaxSize()) {
             if (ancho) Box(Modifier.weight(1f).fillMaxHeight().background(Brush.radialGradient(listOf(Color(0xFF5A0B08), Color(0xFF1B0807), Brand.Black)))) {
                 Column(Modifier.align(Alignment.CenterStart).padding(horizontal = 72.dp)) {
-                    MmLogo(120.dp, fondo = false)
+                    Box(Modifier.offset(x = (-20).dp)) { MmLogo(120.dp, fondo = false) }
                     Spacer(Modifier.height(18.dp))
                     Text("Tu TV,\ntambién en el PC", color = Color.White, fontSize = 46.sp, lineHeight = 52.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(16.dp))

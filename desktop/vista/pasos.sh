@@ -2,8 +2,9 @@ printf '{}' > "$C/config.json"
 abrir; foto 00-ingreso 1
 # Pegar el mensaje completo en Servidor
 printf 'Servidor: http://127.0.0.1:8000\nUsuario: ana\nContraseña: clave' | xclip -selection clipboard
-clic $((WIDTH*3/4)) $((HEIGHT/2-70)); sleep .5; xdotool key ctrl+v; foto 01-pegado 1
-xdotool key Tab Tab Return; sleep 1; xdotool key Return
+clic 779 430; sleep 1
+clic 1010 291; sleep .5; xdotool key ctrl+v; foto 01-pegado 1
+clic 1025 583
 foto 02-inicio 12
 ir 700 250; foto 03-inicio-mouse 1
 xdotool mousemove $((X+700)) $((Y+600)); xdotool click --repeat 6 --delay 80 5; foto 04-inicio-filas 2
