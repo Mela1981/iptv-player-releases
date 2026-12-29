@@ -3,7 +3,7 @@ import base64, http.server, io, json, math, os, random, socketserver, sys, time
 from urllib.parse import parse_qs, urlparse
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 B = 'http://127.0.0.1:8000'
-CANALES = [('TVN', 1), ('Mega', 1), ('Chilevisión', 1), ('Canal 13', 1), ('Austral TV FHD', 1), ('Austral TV HD', 1), ('Cordillera Noticias', 1), ('Pacífico Deportes', 1), ('Norte Grande', 1), ('Lago Cultura', 1),
+CANALES = [('Sur TV', 1), ('Cumbre', 1), ('Valle TV', 1), ('Canal 7 Puerto', 1), ('Austral TV FHD', 1), ('Austral TV HD', 1), ('Cordillera Noticias', 1), ('Pacífico Deportes', 1), ('Norte Grande', 1), ('Lago Cultura', 1),
            ('Cine Lago', 2), ('Cine Faro', 2), ('Cine Volcán', 2), ('Estadio Uno', 3), ('Estadio Dos', 3), ('Ruta Motor', 3), ('Bosque Kids', 4), ('Nube Kids', 4)] + [(f'Señal {i}', 5) for i in range(1, 40)]
 CATS = ['CHILE NACIONALES', 'CINE', 'DEPORTES', 'KIDS', 'VARIEDADES', 'MÚSICA', 'DOCUMENTALES', 'NOTICIAS DEL MUNDO']
 PROGS = ['Noticias central', 'Mar adentro', 'La última estación', 'Cocina de temporada', 'Cumbres del sur', 'Tarde de fútbol', 'Rutas de altura', 'El tiempo hoy', 'Historias del puerto', 'Cine de medianoche']

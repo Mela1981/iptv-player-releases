@@ -47,7 +47,6 @@ fun main() {
             icon = painterResource("mm.png"),
             // "Preview": si no, las flechas se van a mover el foco entre botones y no cambian de canal
             onPreviewKeyEvent = { e ->
-                runCatching { java.io.File(System.getProperty("java.io.tmpdir"), "mmteclas.txt").appendText("${e.type} ${e.key.nativeKeyCode} ${e.key} h=${PlayerKeys.handler != null} esc=${PlayerKeys.escribiendo}\n") }
                 val handler = PlayerKeys.handler
                 if (handler == null && e.type == KeyEventType.KeyDown && e.key == Key.Escape && state.ficha != null) {
                     state.ficha = null
@@ -66,10 +65,10 @@ fun main() {
                         Key.M -> PlayerKey.MUTE
                         Key.L -> PlayerKey.LIST
                         else -> when (e.key.nativeKeyCode) {
-                            java.awt.event.KeyEvent.VK_KP_UP -> PlayerKey.UP
-                            java.awt.event.KeyEvent.VK_KP_DOWN -> PlayerKey.DOWN
-                            java.awt.event.KeyEvent.VK_KP_LEFT -> PlayerKey.LEFT
-                            java.awt.event.KeyEvent.VK_KP_RIGHT -> PlayerKey.RIGHT
+                            java.awt.event.KeyEvent.VK_UP, java.awt.event.KeyEvent.VK_KP_UP -> PlayerKey.UP
+                            java.awt.event.KeyEvent.VK_DOWN, java.awt.event.KeyEvent.VK_KP_DOWN -> PlayerKey.DOWN
+                            java.awt.event.KeyEvent.VK_LEFT, java.awt.event.KeyEvent.VK_KP_LEFT -> PlayerKey.LEFT
+                            java.awt.event.KeyEvent.VK_RIGHT, java.awt.event.KeyEvent.VK_KP_RIGHT -> PlayerKey.RIGHT
                             else -> null
                         }
                     }

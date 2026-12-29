@@ -133,33 +133,7 @@ jobs:
             MM-IPTV-Windows.msi
             MM-IPTV-Windows-portable.zip
 
-  # Ramas de prueba: fotos de la app de Windows con datos inventados, si el mensaje dice [vista]
-  vista:
-    if: contains(github.event.head_commit.message, '[vista]')
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.10.2'
-      - name: Compilar
-        working-directory: desktop
-        run: gradle classes --no-daemon
-      - name: Herramientas
-        run: |
-          sudo apt-get update -q >/dev/null
-          sudo apt-get install -yq xvfb openbox xdotool xclip imagemagick ffmpeg vlc python3-pil fonts-dejavu fonts-open-sans >/dev/null
-          echo "127.0.0.1 licencias.mme.cl" | sudo tee -a /etc/hosts >/dev/null
-      - name: Fotos
-        run: bash desktop/vista/vista.sh
-
-  # Lo mismo en un Windows real, con el programa ya empaquetado, si el mensaje dice [vista-windows]
+  # Ramas de prueba: recorre la app empaquetada en un Windows real con datos inventados, si el mensaje dice [vista-windows]
   vista-windows:
     if: contains(github.event.head_commit.message, '[vista-windows]')
     runs-on: windows-latest
