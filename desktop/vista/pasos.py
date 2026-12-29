@@ -9,7 +9,7 @@ rel(46, 268-23); time.sleep(3); rel(500, 250); time.sleep(2); foto('w05-ficha', 
 # Película: reproducir, adelantar y volver
 rel(478, 426, 9); foto('w06-pelicula', 1)
 g.moveTo(960, 960); time.sleep(.5); clic(960, 943); foto('w07-adelantada', 4)
-g.press('f'); foto('w08-completa', 6); g.press('esc'); foto('w09-vuelta', 3); g.press('esc'); foto('w10-ficha-despues', 2); g.press('esc'); time.sleep(1)
+g.press('f'); foto('w08-completa', 6); g.moveTo(700, 500); g.moveTo(760, 560); foto('w085-completa-controles', .6); g.press('esc'); foto('w09-vuelta', 3); g.press('esc'); foto('w10-ficha-despues', 2); g.press('esc'); time.sleep(1)
 rel(46, 183, 3); rel(900, 480, 9); foto('w11-canal', 1)
 g.press('l'); foto('w12-lista', 2); g.press('esc'); time.sleep(1); g.press('down'); foto('w13-siguiente', 7); g.press('esc'); time.sleep(1)
 rel(46, 307, 3); rel(500, 250); foto('w14-serie', 4); g.press('esc'); time.sleep(1)
