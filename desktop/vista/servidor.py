@@ -34,7 +34,7 @@ def arte(nombre, w, h, titulo):
         for l in lin: d.text((w * .07, y), l, font=fo, fill='white'); y += z * 1.25
     o = io.BytesIO(); im.save(o, 'JPEG', quality=88); return o.getvalue()
 
-CACHE = {}
+CACHE = {}; VISTAS = set()
 def b64(s): return base64.b64encode(s.encode()).decode()
 
 def api(q):
@@ -68,6 +68,7 @@ class H(http.server.BaseHTTPRequestHandler):
         try:
             if p == '/player_api.php': cuerpo, tipo = json.dumps(api({k: v[0] for k, v in parse_qs(u.query).items()})).encode(), 'application/json'
             elif p.endswith('.jpg'):
+                if p not in VISTAS and hash(p) % 6 == 0: VISTAS.add(p); s.close_connection = True; s.connection.close(); return
                 k, i = p[1], int(p.split('/')[2][:-4]); tipo = 'image/jpeg'
                 if p not in CACHE:
                     n = PELIS[i % len(PELIS)] if k in 'pb' else SERIES[i % len(SERIES)]
@@ -83,7 +84,7 @@ class H(http.server.BaseHTTPRequestHandler):
                 return
             else: s.send_error(404); return
             s.send_response(200); s.send_header('Content-Type', tipo); s.send_header('Content-Length', str(len(cuerpo))); s.end_headers(); s.wfile.write(cuerpo)
-        except (BrokenPipeError, ConnectionResetError): pass
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError): pass
 
 class S(socketserver.ThreadingMixIn, http.server.HTTPServer): daemon_threads = True
 if __name__ == '__main__': S(('127.0.0.1', 8000), H).serve_forever()

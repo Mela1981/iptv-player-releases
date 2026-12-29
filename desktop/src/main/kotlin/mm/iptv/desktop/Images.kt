@@ -46,8 +46,9 @@ object Images {
     private fun key(url: String, max: Int) = "$max|$url"
     fun cached(url: String, max: Int): ImageBitmap? = cache[key(url, max)]
     private val fallas = java.util.concurrent.ConcurrentHashMap<String, Long>()
-    private fun reciente(k: String) = (fallas[k] ?: 0L) > System.currentTimeMillis() - 60_000L
-    fun isKnown(url: String, max: Int) = key(url, max).let { cache.containsKey(it) || reciente(it) }
+    private fun reciente(k: String) = (fallas[k] ?: 0L) > System.currentTimeMillis() - 20_000L
+    fun isKnown(url: String, max: Int) = cache.containsKey(key(url, max))
+    fun fallando(url: String, max: Int) = reciente(key(url, max))
 
     /** Baja la imagen y la guarda ya reducida: un póster original puede pesar varios MB en memoria. */
     suspend fun load(url: String, max: Int): ImageBitmap? {
@@ -55,13 +56,13 @@ object Images {
         if (cache.containsKey(k)) return cache[k]
         val img = withContext(Dispatchers.IO) {
             gate.withPermit {
-                Http.bytes(url)?.let { bytes ->
-                    runCatching { reducir(org.jetbrains.skia.Image.makeFromEncoded(bytes), max).toComposeImageBitmap() }.getOrNull()
-                }
+                val bytes = try { Http.imagen(url) } catch (e: Exception) { return@withPermit null.also { fallas[k] = System.currentTimeMillis() } }
+                fallas.remove(k)
+                // Si no existe o no es una imagen, se recuerda para no volver a pedirla
+                bytes?.let { runCatching { reducir(org.jetbrains.skia.Image.makeFromEncoded(it), max).toComposeImageBitmap() }.getOrNull() }
+                    .also { cache[k] = it }
             }
         }
-        // Si falló (red lenta o servidor ocupado) no se da por perdida: se vuelve a intentar más tarde
-        if (img != null) { cache[k] = img; fallas.remove(k) } else fallas[k] = System.currentTimeMillis()
         return img
     }
 
@@ -101,9 +102,14 @@ fun RemoteImage(
     var bitmap by remember(url, max) { mutableStateOf(url?.let { Images.cached(it, max) }) }
     val alpha = remember(url, max) { androidx.compose.animation.core.Animatable(if (bitmap != null) 1f else 0f) }
     LaunchedEffect(url, max) {
-        if (url != null && bitmap == null && !Images.isKnown(url, max)) {
-            bitmap = Images.load(url, max) ?: run { kotlinx.coroutines.delay(2_500); Images.load(url, max) }
+        if (url == null || bitmap != null) return@LaunchedEffect
+        // Un corte de red no deja la imagen en blanco para siempre: se vuelve a pedir un par de veces
+        for (intento in 0..2) {
+            if (Images.isKnown(url, max) && Images.cached(url, max) == null) break
+            if (Images.fallando(url, max)) kotlinx.coroutines.delay(3_000L + intento * 9_000L)
+            bitmap = Images.load(url, max) ?: continue
             alpha.animateTo(1f, androidx.compose.animation.core.tween(220))
+            break
         }
     }
     val b = bitmap
