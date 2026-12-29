@@ -12,7 +12,7 @@ env:
 
 jobs:
   build:
-    if: ${{ !contains(github.event.head_commit.message, '[vista]') }}
+    if: ${{ !contains(github.event.head_commit.message, '[vista') }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -158,3 +158,39 @@ jobs:
           echo "127.0.0.1 licencias.mme.cl" | sudo tee -a /etc/hosts >/dev/null
       - name: Fotos
         run: bash desktop/vista/vista.sh
+
+  # Lo mismo en un Windows real, con el programa ya empaquetado, si el mensaje dice [vista-windows]
+  vista-windows:
+    if: contains(github.event.head_commit.message, '[vista-windows]')
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+      - name: VLC
+        shell: pwsh
+        run: |
+          curl.exe -L --fail --retry 3 -o vlc.zip "https://download.videolan.org/pub/videolan/vlc/3.0.21/win64/vlc-3.0.21-win64.zip"
+          Expand-Archive vlc.zip -DestinationPath vlctmp
+          New-Item -ItemType Directory -Force desktop/resources/windows/vlc | Out-Null
+          Copy-Item vlctmp/vlc-3.0.21/libvlc.dll, vlctmp/vlc-3.0.21/libvlccore.dll desktop/resources/windows/vlc
+          Copy-Item -Recurse vlctmp/vlc-3.0.21/plugins desktop/resources/windows/vlc/plugins
+      - name: Empaquetar
+        working-directory: desktop
+        shell: bash
+        run: GITHUB_RUN_NUMBER=900 gradle createDistributable --no-daemon -q
+      - name: Fotos
+        shell: pwsh
+        run: |
+          pip install -q pyautogui pyperclip pillow
+          if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) { choco install ffmpeg -y --no-progress | Out-Null }
+          Add-Content C:/Windows/System32/drivers/etc/hosts "`n127.0.0.1 licencias.mme.cl"
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction SilentlyContinue
+          $env:PYTHONIOENCODING="utf-8"; python desktop/vista/windows.py
