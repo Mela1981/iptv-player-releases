@@ -148,14 +148,30 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.10.2'
-      - name: VLC
+      - name: Descargar VLC
         shell: pwsh
         run: |
-          curl.exe -L --fail --retry 3 -o vlc.zip "https://download.videolan.org/pub/videolan/vlc/3.0.21/win64/vlc-3.0.21-win64.zip"
+          $v = "3.0.21"
+          curl.exe -L --fail --retry 3 -o vlc.zip "https://download.videolan.org/pub/videolan/vlc/$v/win64/vlc-$v-win64.zip"
+          if ($LASTEXITCODE -ne 0) { throw "No se pudo descargar VLC" }
           Expand-Archive vlc.zip -DestinationPath vlctmp
-          New-Item -ItemType Directory -Force desktop/resources/windows/vlc | Out-Null
-          Copy-Item vlctmp/vlc-3.0.21/libvlc.dll, vlctmp/vlc-3.0.21/libvlccore.dll desktop/resources/windows/vlc
-          Copy-Item -Recurse vlctmp/vlc-3.0.21/plugins desktop/resources/windows/vlc/plugins
+          $src = "vlctmp/vlc-$v"
+          $dst = "desktop/resources/windows/vlc"
+          New-Item -ItemType Directory -Force $dst | Out-Null
+          Copy-Item "$src/libvlc.dll", "$src/libvlccore.dll" $dst
+          Copy-Item -Recurse "$src/plugins" "$dst/plugins"
+          # Lo que no sirve para reproducir en la app: interfaces, scripts, visualizaciones, control remoto,
+          # descubrimiento de red, transmitir/grabar a otra salida, pantallas múltiples y CDs/DVDs.
+          $fuera = "gui", "lua", "visualization", "control", "services_discovery", "stream_out", "access_output",
+                   "video_splitter", "meta_engine", "mux", "audio_mixer\libspatialaudio_plugin.dll"
+          foreach ($f in $fuera) { Remove-Item -Recurse -Force "$dst/plugins/$f" -ErrorAction SilentlyContinue }
+          Get-ChildItem "$dst/plugins/access" -Filter "*dvd*" | Remove-Item -Force -ErrorAction SilentlyContinue
+          Get-ChildItem "$dst/plugins/access" -Filter "*vcd*" | Remove-Item -Force -ErrorAction SilentlyContinue
+          Get-ChildItem "$dst/plugins/access" -Filter "*bluray*" | Remove-Item -Force -ErrorAction SilentlyContinue
+          Get-ChildItem "$dst/plugins/access" -Filter "*dshow*" | Remove-Item -Force -ErrorAction SilentlyContinue
+          $mb = [math]::Round(((Get-ChildItem -Recurse $dst | Measure-Object Length -Sum).Sum / 1MB), 1)
+          Write-Host "VLC incluido: $mb MB"
+
       - name: Empaquetar
         working-directory: desktop
         shell: bash
