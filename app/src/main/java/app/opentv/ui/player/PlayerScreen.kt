@@ -686,6 +686,7 @@ fun PlayerScreen(
     val playerView = remember { arrayOfNulls<androidx.media3.ui.PlayerView>(1) }
     val compact = androidx.compose.ui.platform.LocalConfiguration.current.smallestScreenWidthDp < 600
     var leaving by remember { mutableStateOf(false) }
+    val leaveScope = androidx.compose.runtime.rememberCoroutineScope()
     fun handleBack() {
         // MM IPTV: Atrás solo cierra lo que el usuario abrió (lista, menú, info ampliada).
         // El cartel, la barra y la sugerencia se ocultan solos, así que no gastan una pulsación.
@@ -696,7 +697,7 @@ fun PlayerScreen(
             leaving -> Unit
             else -> {
                 leaving = true
-                scope.launch {
+                leaveScope.launch {
                     val toGuide = liveSession.openedFromGuide
                     VideoTransition.freeze(
                         playerView[0], controller.player,
