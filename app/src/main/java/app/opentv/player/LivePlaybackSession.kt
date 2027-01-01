@@ -41,6 +41,10 @@ class LivePlaybackSession(
     private var pendingHandoff: Surface? = null
     private var handoffExpiryJob: Job? = null
 
+    /** La pantalla completa se abrió desde la guía: Atrás le devuelve el video en vez de apagarlo. */
+    var openedFromGuide = false
+        private set
+
     /** Watches what the shared player does and keeps the record the diagnostics are built from. */
     val recorder = StreamHealthRecorder(context.applicationContext, scope, onSessionFinished)
 
@@ -65,6 +69,7 @@ class LivePlaybackSession(
 
     fun detach(surface: Surface) {
         attachedSurfaces -= surface
+        if (surface == Surface.PLAYER) openedFromGuide = false
         if (attachedSurfaces.isNotEmpty()) return
 
         // If navigation is between the two live surfaces, the destination gets a brief chance to
@@ -73,6 +78,7 @@ class LivePlaybackSession(
     }
 
     fun prepareHandoff(target: Surface) {
+        if (target == Surface.PLAYER) openedFromGuide = true
         pendingHandoff = target
         handoffExpiryJob?.cancel()
         handoffExpiryJob = scope.launch {

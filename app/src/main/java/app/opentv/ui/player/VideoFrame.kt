@@ -124,7 +124,13 @@ private const val SAMPLE_HEIGHT = 180
 
 @OptIn(UnstableApi::class)
 @Composable
-internal fun VideoFrame(player: Player, mode: Int, contentKey: Any?, modifier: Modifier = Modifier) {
+internal fun VideoFrame(
+    player: Player,
+    mode: Int,
+    contentKey: Any?,
+    modifier: Modifier = Modifier,
+    onView: (PlayerView) -> Unit = {},
+) {
     var view by remember { mutableStateOf<PlayerView?>(null) }
     var autoZoom by remember(contentKey, mode) { mutableFloatStateOf(1f) }
 
@@ -151,6 +157,8 @@ internal fun VideoFrame(player: Player, mode: Int, contentKey: Any?, modifier: M
                 PlayerView(ctx).apply {
                     this.player = player
                     useController = false
+                    // Al cambiar de canal queda el último cuadro en vez de un pantallazo negro
+                    setKeepContentOnPlayerReset(true)
                     subtitleView?.setUserDefaultStyle()
                     subtitleView?.setUserDefaultTextSize()
                     layoutParams = ViewGroup.LayoutParams(
@@ -158,6 +166,7 @@ internal fun VideoFrame(player: Player, mode: Int, contentKey: Any?, modifier: M
                         ViewGroup.LayoutParams.MATCH_PARENT,
                     )
                     view = this
+                    onView(this)
                 }
             },
             update = {

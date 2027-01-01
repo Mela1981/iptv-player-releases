@@ -65,6 +65,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.opentv.R
+import app.opentv.ui.WithFocusMemory
+import app.opentv.ui.rememberFocusMemory
+import app.opentv.ui.remembersFocus
 import app.opentv.data.model.DownloadStatus
 import app.opentv.data.model.Episode
 import app.opentv.data.model.Movie
@@ -340,11 +343,18 @@ fun SeriesDetailScreen(
     val episodes by (s?.let { viewModel.episodes(it) } ?: viewModel.noEpisodes)
         .collectAsState(initial = emptyList())
 
-    if (s == null) { LoadingDetail(); return }
+    // Al volver de un episodio el control queda en ese episodio. La lista se espera un momento: si la
+    // pantalla se arma sin ella, pierde el desplazamiento y vuelve al principio.
+    val focusMemory = rememberFocusMemory()
+    val returning = remember(focusMemory) { focusMemory.pending }
+    var waitedEpisodes by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { delay(900); waitedEpisodes = true }
+
+    if (s == null || (returning && episodes.isEmpty() && !waitedEpisodes)) { LoadingDetail(); return }
 
     LaunchedEffect(s.id) {
-        delay(60)
-        runCatching { favFocus.requestFocus() }
+        delay(if (returning) 700 else 60)
+        if (!returning || focusMemory.pending) { focusMemory.giveUp(); runCatching { favFocus.requestFocus() } }
     }
 
     // Group episodes by season (seasons ascending, episodes ordered within each) — the classic
@@ -372,7 +382,7 @@ fun SeriesDetailScreen(
         )
     }
 
-    LazyColumn(Modifier.fillMaxSize()) {
+    WithFocusMemory(focusMemory) { LazyColumn(Modifier.fillMaxSize()) {
         item(key = "header") {
             DetailBackdrop(title = s.displayTitle, backdropUrl = s.backdropUrl, posterUrl = s.posterUrl, meta = seriesMeta(s)) {
                 DetailButton(
@@ -428,7 +438,7 @@ fun SeriesDetailScreen(
                 SeriesPosterRow(stringResource(R.string.vod_more_like_this), moreLike, onOpenSeries)
             }
         }
-    }
+     }
 }
 
 // ---- Shared detail pieces ----------------------------------------------------------------------
@@ -781,6 +791,7 @@ private fun EpisodeRow(
             .fillMaxWidth()
             .padding(horizontal = 24.dp, vertical = 3.dp)
             .onFocusChanged { focused = it.isFocused }
+            .remembersFocus("ep:${ep.id}")
             .clip(RoundedCornerShape(8.dp))
             .background(
                 if (focused) MaterialTheme.colorScheme.primaryContainer

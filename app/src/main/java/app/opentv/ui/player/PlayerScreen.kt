@@ -7,6 +7,8 @@
 
 package app.opentv.ui.player
 
+import androidx.compose.animation.core.tween
+import androidx.compose.material3.LinearProgressIndicator
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.annotation.OptIn
@@ -321,6 +323,18 @@ fun PlayerScreen(
     // MM IPTV: link del canal que se está viendo, para el botón "Copiar link".
     var lastUrl by remember { mutableStateOf<String?>(null) }
 
+    // Cambio de canal en curso: la imagen anterior queda atenuada, con el logo del que viene encima,
+    // hasta que llega su video. Viniendo de la guía con el mismo canal no hay nada que tapar.
+    var tuning by remember { mutableStateOf(if (liveSession.openedFromGuide) Tuning.DONE else Tuning.ASKED) }
+    LaunchedEffect(state, tuning) {
+        when (state) {
+            is PlayerController.State.Buffering -> if (tuning == Tuning.ASKED) tuning = Tuning.LOADING
+            is PlayerController.State.Playing -> if (tuning == Tuning.LOADING) tuning = Tuning.DONE
+            is PlayerController.State.Error, PlayerController.State.Ended -> if (tuning == Tuning.LOADING) tuning = Tuning.DONE
+            else -> Unit
+        }
+    }
+
     fun tuneTo(channel: Channel, debounce: Boolean = false) {
         currentId = channel.id
         paused = false
@@ -330,7 +344,7 @@ fun PlayerScreen(
             // Xtream/M3U carry a ready URL; a Stalker channel's URL is minted here from its cmd.
             val url = graph.catalogRepository.resolvePlaybackUrl(channel, source)
             lastUrl = url
-            liveSession.play(
+            val reused = liveSession.play(
                 PlayerController.Request(
                     url = url,
                     title = channel.shownName(settings.playlistMode.value == AppSettings.PlaylistMode.ORIGINAL),
@@ -342,6 +356,7 @@ fun PlayerScreen(
                 ),
                 debounce = debounce,
             )
+            tuning = if (reused) Tuning.DONE else Tuning.ASKED
         }
     }
 
@@ -352,9 +367,10 @@ fun PlayerScreen(
         // go through tuneTo directly, so they never count as a channel change here.
         (queueId ?: currentId)?.let { if (it != id) previousId = it }
         queueId = id
+        tuning = Tuning.ASKED
         tuneJob?.cancel()
         tuneJob = scope.launch {
-            val channel = graph.catalogRepository.channel(id) ?: return@launch
+            val channel = graph.catalogRepository.channel(id) ?: run { tuning = Tuning.DONE; return@launch }
             // The copy that has been measured to play best, when optimising has anything to say.
             val pick = graph.diagnostics.preferredCopy(channel)
             val list = graph.catalogRepository.variants(pick)
@@ -667,6 +683,9 @@ fun PlayerScreen(
     // and only leaves the player once nothing is on screen. From immersive it's a single press out,
     // so it never traps you. Leaving hands the stream to the guide, which carries on showing it
     // rather than reloading it.
+    val playerView = remember { arrayOfNulls<androidx.media3.ui.PlayerView>(1) }
+    val compact = androidx.compose.ui.platform.LocalConfiguration.current.smallestScreenWidthDp < 600
+    var leaving by remember { mutableStateOf(false) }
     fun handleBack() {
         // MM IPTV: Atrás solo cierra lo que el usuario abrió (lista, menú, info ampliada).
         // El cartel, la barra y la sugerencia se ocultan solos, así que no gastan una pulsación.
@@ -674,9 +693,19 @@ fun PlayerScreen(
             channelListVisible -> channelListVisible = false
             panel != Panel.NONE -> panel = Panel.NONE
             infoExpanded -> infoExpanded = false
+            leaving -> Unit
             else -> {
-                liveSession.prepareHandoff(LivePlaybackSession.Surface.GUIDE)
-                onBack()
+                leaving = true
+                scope.launch {
+                    val toGuide = liveSession.openedFromGuide
+                    VideoTransition.freeze(
+                        playerView[0], controller.player,
+                        if (toGuide && settings.guidePreviewVideo.value && !compact) VideoTransition.Kind.TO_GUIDE else VideoTransition.Kind.FADE,
+                    )
+                    // Solo la guía sigue con el canal; volviendo a otra parte, el sonido se corta con la imagen
+                    if (toGuide) liveSession.prepareHandoff(LivePlaybackSession.Surface.GUIDE)
+                    onBack()
+                }
             }
         }
     }
@@ -800,7 +829,9 @@ fun PlayerScreen(
                 }
             },
     ) {
-        VideoFrame(controller.player, if (inPip) VideoAspect.FIT else resizeMode, contentKey = currentId)
+        VideoFrame(controller.player, if (inPip) VideoAspect.FIT else resizeMode, contentKey = currentId, onView = { playerView[0] = it })
+
+        ZapCover(visible = tuning != Tuning.DONE && !inPip, item = bannerItem?.takeIf { it.id == bannerChannelId })
 
         // The channel number as you type it, top-right, until it resolves.
         if (numberEntry.isNotEmpty() && !inPip) {
@@ -845,7 +876,7 @@ fun PlayerScreen(
         }
 
         when (val current = state) {
-            is PlayerController.State.Buffering -> {
+            is PlayerController.State.Buffering -> if (tuning == Tuning.DONE) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         CircularProgressIndicator()
@@ -1578,3 +1609,28 @@ private fun keyToDigit(key: Key): Char? = when (key) {
     Key.Nine, Key.NumPad9 -> '9'
     else -> null
 }
+
+private enum class Tuning { ASKED, LOADING, DONE }
+
+/** Lo que se ve entre un canal y otro: la última imagen atenuada y el logo del canal que viene. */
+@Composable
+private fun ZapCover(visible: Boolean, item: PlaybackQueue.Item?) {
+    AnimatedVisibility(visible, enter = fadeIn(tween(ZAP_IN_MILLIS)), exit = fadeOut(tween(ZAP_OUT_MILLIS))) {
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.68f)), contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.size(132.dp), contentAlignment = Alignment.Center) {
+                    if (item?.logoUrl != null) AsyncImage(item.logoUrl, contentDescription = null, modifier = Modifier.fillMaxSize())
+                    else Text(
+                        item?.name.orEmpty(), color = Color.White, style = MaterialTheme.typography.titleLarge,
+                        textAlign = TextAlign.Center, maxLines = 3, overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Spacer(Modifier.height(20.dp))
+                LinearProgressIndicator(Modifier.width(132.dp).height(3.dp).clip(RoundedCornerShape(2.dp)), trackColor = Color.White.copy(alpha = 0.18f))
+            }
+        }
+    }
+}
+
+private const val ZAP_IN_MILLIS = 120
+private const val ZAP_OUT_MILLIS = 260

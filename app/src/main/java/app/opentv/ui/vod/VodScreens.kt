@@ -6,6 +6,7 @@
 package app.opentv.ui.vod
 
 import app.opentv.ui.isCompactWidth
+import app.opentv.ui.remembersFocus
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -468,6 +469,7 @@ private fun HistoryPosterRow(
                         subtitle = item.subtitle,
                         progress = if (watched) null else item.progress,
                         onClick = { onClick(item) },
+                        focusKey = "$title:$watched:${item.mediaKey}",
                     )
                     var clearFocused by remember(item.mediaKey) { mutableStateOf(false) }
                     IconButton(
@@ -531,6 +533,7 @@ private fun MovieCategoryGrid(movies: List<Movie>, viewModel: VodViewModel, onOp
                 rating = group.primary.rating,
                 qualityBadge = badge,
                 onClick = { onOpenMovie(group.primary) },
+                focusKey = "grid:m${group.primary.id}",
             )
         }
     }
@@ -554,6 +557,7 @@ private fun SeriesCategoryGrid(series: List<Series>, onOpenSeries: (Series) -> U
                 subtitle = item.year?.toString(),
                 rating = item.rating,
                 onClick = { onOpenSeries(item) },
+                focusKey = "grid:s${item.id}",
             )
         }
     }
@@ -577,6 +581,7 @@ internal fun MoviePosterRow(title: String, movies: List<Movie>, onOpenMovie: (Mo
                     subtitle = movie.year?.toString(),
                     rating = movie.rating,
                     onClick = { onOpenMovie(movie) },
+                    focusKey = "$title:m${movie.id}",
                 )
             }
         }
@@ -599,6 +604,7 @@ internal fun SeriesPosterRow(title: String, series: List<Series>, onOpenSeries: 
                     subtitle = item.year?.toString(),
                     rating = item.rating,
                     onClick = { onOpenSeries(item) },
+                    focusKey = "$title:s${item.id}",
                 )
             }
         }
@@ -634,6 +640,7 @@ internal fun PosterCard(
     rating: Double? = null,
     qualityBadge: String? = null,
     progress: Float? = null,
+    focusKey: String? = null,
 ) {
     var focused by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(if (focused) 1.06f else 1f, label = "posterScale")
@@ -642,6 +649,7 @@ internal fun PosterCard(
             .width(POSTER_WIDTH)
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .onFocusChanged { focused = it.isFocused }
+            .then(if (focusKey != null) Modifier.remembersFocus(focusKey) else Modifier)
             .clip(RoundedCornerShape(10.dp))
             .clickable(onClick = onClick)
             .padding(4.dp),
@@ -751,6 +759,7 @@ private fun ResumeCard(item: VodViewModel.ResumeItem, onClick: () -> Unit) {
             .width(190.dp)
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .onFocusChanged { focused = it.isFocused }
+            .remembersFocus("resume:${item.mediaKey}")
             .clip(RoundedCornerShape(8.dp))
             .clickable(onClick = onClick)
             .padding(4.dp),

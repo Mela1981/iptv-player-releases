@@ -49,6 +49,10 @@ import kotlinx.coroutines.launch
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import app.opentv.ui.WithFocusMemory
+import app.opentv.ui.rememberFocusMemory
+import app.opentv.ui.remembersFocus
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -94,7 +98,8 @@ fun SearchScreen(
     vodViewModel: VodViewModel = viewModel(),
 ) {
     // Starts with whatever a deep link (opentv://search?q=…) asked for; empty otherwise.
-    var query by remember(initialQuery) { mutableStateOf(initialQuery) }
+    // Saveable: al volver de lo que se abrió, la búsqueda sigue ahí
+    var query by rememberSaveable(initialQuery) { mutableStateOf(initialQuery) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val externalDefault by remember { ServiceLocator.get(context).settings.externalPlayerDefault }.collectAsState()
@@ -111,7 +116,9 @@ fun SearchScreen(
     // Dictar en vez de escribir: con el control remoto es mucho más rápido
     val dictate = rememberVoiceInput { heard -> heard.firstOrNull()?.let { query = it.take(DeepLinks.MAX_QUERY) } }
 
-    val results: @Composable () -> Unit = {
+    val focusMemory = rememberFocusMemory()
+    val returning = remember { focusMemory.pending }
+    val results: @Composable () -> Unit = { WithFocusMemory(focusMemory) {
         when {
             query.isBlank() -> Hint(stringResource(R.string.search_start_hint))
             query.trim().length < 2 -> Hint(stringResource(R.string.common_keep_typing))
@@ -146,7 +153,7 @@ fun SearchScreen(
                 if (movieResults.isNotEmpty()) {
                     item { SectionHeader(stringResource(R.string.nav_movies)) }
                     items(movieResults, key = { "m${it.id}" }) { movie ->
-                        VodResultRow(movie.displayTitle, movie.posterUrl, movie.year?.toString()) {
+                        VodResultRow("m${movie.id}", movie.displayTitle, movie.posterUrl, movie.year?.toString()) {
                             onPlayMovie(movie)
                         }
                     }
@@ -154,14 +161,14 @@ fun SearchScreen(
                 if (seriesResults.isNotEmpty()) {
                     item { SectionHeader(stringResource(R.string.nav_shows)) }
                     items(seriesResults, key = { "s${it.id}" }) { show ->
-                        VodResultRow(show.displayTitle, show.posterUrl, show.year?.toString()) {
+                        VodResultRow("s${show.id}", show.displayTitle, show.posterUrl, show.year?.toString()) {
                             onOpenSeries(show)
                         }
                     }
                 }
             }
         }
-    }
+    } }
 
     // A phone held upright has a real keyboard and no room for a d-pad one beside the results:
     // an ordinary text field on top, results underneath.
@@ -179,7 +186,7 @@ fun SearchScreen(
             Spacer(Modifier.height(12.dp))
             // Open ready to type; a search that arrived with its query already has what it needs.
             val fieldFocus = remember { FocusRequester() }
-            LaunchedEffect(Unit) { if (initialQuery.isBlank()) runCatching { fieldFocus.requestFocus() } }
+            LaunchedEffect(Unit) { if (initialQuery.isBlank() && !returning) runCatching { fieldFocus.requestFocus() } }
             RemoteTextField(
                 value = query,
                 onValueChange = { query = it.take(DeepLinks.MAX_QUERY) },
@@ -256,12 +263,13 @@ private fun SectionHeader(title: String) {
 }
 
 @Composable
-private fun VodResultRow(name: String, posterUrl: String?, subtitle: String?, onClick: () -> Unit) {
+private fun VodResultRow(focusKey: String, name: String, posterUrl: String?, subtitle: String?, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     Row(
         Modifier
             .fillMaxWidth()
             .onFocusChanged { focused = it.isFocused }
+            .remembersFocus(focusKey)
             .clip(RoundedCornerShape(10.dp))
             .background(if (focused) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface)
             .then(
@@ -300,6 +308,7 @@ private fun SearchResultRow(row: ChannelsViewModel.Row, onClick: () -> Unit, onT
         Modifier
             .weight(1f)
             .onFocusChanged { focused = it.isFocused }
+            .remembersFocus("c${row.key}")
             .clip(RoundedCornerShape(10.dp))
             .background(if (focused) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface)
             .then(

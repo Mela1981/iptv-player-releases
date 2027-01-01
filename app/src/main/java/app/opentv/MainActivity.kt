@@ -5,6 +5,9 @@
  */
 package app.opentv
 
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import android.app.PictureInPictureParams
 import android.content.Context
 import android.content.Intent
@@ -384,14 +387,18 @@ private fun OpenTvApp(isTelevision: Boolean) {
     }
 
     Box(Modifier.fillMaxSize()) {
-        // MM IPTV: cambio de pantalla instantáneo (por defecto Navigation usa un fundido de 700 ms)
+        // MM IPTV: fundido corto (por defecto Navigation usa uno de 700 ms). Con el video no: su
+        // superficie no se puede animar y el paso lo hace VideoTransition.
+        val withVideo = setOf(Routes.PLAYER, Routes.VOD_PLAYER)
+        fun androidx.compose.animation.AnimatedContentTransitionScope<androidx.navigation.NavBackStackEntry>.video() =
+            initialState.destination.route in withVideo || targetState.destination.route in withVideo
         NavHost(
             navController = navController,
             startDestination = start,
-            enterTransition = { androidx.compose.animation.EnterTransition.None },
-            exitTransition = { androidx.compose.animation.ExitTransition.None },
+            enterTransition = { if (video()) androidx.compose.animation.EnterTransition.None else fadeIn(tween(SCREEN_FADE_MILLIS)) },
+            exitTransition = { if (video()) androidx.compose.animation.ExitTransition.None else androidx.compose.animation.ExitTransition.KeepUntilTransitionsFinished },
             popEnterTransition = { androidx.compose.animation.EnterTransition.None },
-            popExitTransition = { androidx.compose.animation.ExitTransition.None },
+            popExitTransition = { if (video()) androidx.compose.animation.ExitTransition.None else fadeOut(tween(SCREEN_FADE_MILLIS)) },
         ) {
             composable(Routes.ADD_SOURCE) {
                 AddSourceScreen(
@@ -683,6 +690,8 @@ private fun OpenTvApp(isTelevision: Boolean) {
             }
         }
 
+        app.opentv.ui.player.VideoTransitionOverlay()
+
         // Sits above the whole nav graph so a found update can prompt from any screen. The Play
         // build is updated by Play itself, so it never looks for one.
         if (!BuildConfig.PLAY_STORE) {
@@ -704,6 +713,8 @@ private fun OpenTvApp(isTelevision: Boolean) {
         }
     }
 }
+
+private const val SCREEN_FADE_MILLIS = 180
 
 /**
  * A slim banner shown 30 seconds before a scheduled recording takes over the screen (single-

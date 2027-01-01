@@ -112,6 +112,7 @@ import app.opentv.core.ServiceLocator
 import app.opentv.core.SleepTimer
 import app.opentv.ui.player.VideoAspect
 import app.opentv.ui.player.VideoFrame
+import app.opentv.ui.player.VideoTransition
 import app.opentv.core.findActivity
 import app.opentv.pairing.SubtitleUploadServer
 import app.opentv.player.PlayerController
@@ -482,6 +483,9 @@ fun VodPlayerScreen(
         }
     }
 
+    val playerView = remember { arrayOfNulls<androidx.media3.ui.PlayerView>(1) }
+    val leaveScope = androidx.compose.runtime.rememberCoroutineScope()
+    var leaving by remember { mutableStateOf(false) }
     BackHandler {
         val activelyPlaying = state is PlayerController.State.Playing ||
             (growingRec && state is PlayerController.State.Buffering)
@@ -489,7 +493,14 @@ fun VodPlayerScreen(
             showResume -> onBack()
             showExternalSubtitleDialog -> showExternalSubtitleDialog = false
             vodPanel != VodPanel.NONE -> vodPanel = VodPanel.NONE
-            else -> onBack()
+            leaving -> Unit
+            else -> {
+                leaving = true
+                leaveScope.launch {
+                    VideoTransition.freeze(playerView[0], controller.player, VideoTransition.Kind.FADE)
+                    onBack()
+                }
+            }
         }
     }
 
@@ -511,7 +522,7 @@ fun VodPlayerScreen(
                 detectTapGestures { if (controlsVisible) controlsVisible = false else reveal() }
             },
     ) {
-        VideoFrame(controller.player, aspect, contentKey = Unit)
+        VideoFrame(controller.player, aspect, contentKey = Unit, onView = { playerView[0] = it })
 
         when (val current = state) {
             is PlayerController.State.Buffering ->

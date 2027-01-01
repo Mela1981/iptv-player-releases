@@ -50,6 +50,10 @@ import app.opentv.data.model.shownName
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import app.opentv.ui.player.VideoTransition
 import app.opentv.ui.ChannelsViewModel
 import coil.compose.AsyncImage
 import java.text.SimpleDateFormat
@@ -81,6 +85,7 @@ fun GuidePreview(
     nowMillis: Long,
     onWatch: () -> Unit,
     previewPlayer: ExoPlayer?,
+    onPreviewView: (PlayerView) -> Unit = {},
     isRecording: Boolean = false,
     onRecord: () -> Unit = {},
     dayLabel: String = "",
@@ -122,15 +127,18 @@ fun GuidePreview(
             // Live video on top of the logo when preview playback is on. The transparent
             // shutter means the logo behind shows through until the first frame arrives.
             if (previewPlayer != null && row != null) {
+                DisposableEffect(Unit) { onDispose { VideoTransition.guideBounds = null } }
                 AndroidView(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize().onGloballyPositioned { VideoTransition.guideBounds = it.boundsInWindow() },
                     factory = { ctx ->
                         PlayerView(ctx).apply {
                             useController = false
                             resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
                             setShutterBackgroundColor(android.graphics.Color.TRANSPARENT)
                             setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                            setKeepContentOnPlayerReset(true)
                             player = previewPlayer
+                            onPreviewView(this)
                             layoutParams = ViewGroup.LayoutParams(
                                 ViewGroup.LayoutParams.MATCH_PARENT,
                                 ViewGroup.LayoutParams.MATCH_PARENT,

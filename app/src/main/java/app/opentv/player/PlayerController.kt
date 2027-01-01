@@ -568,6 +568,9 @@ class PlayerController(
     }
 
     /** Whether [request] is already the media item prepared by this player. */
+    /** El canal que se está viendo ahora mismo; null si todavía carga o falló. */
+    val playingChannelId: Long? get() = current?.channelId?.takeIf { _state.value is State.Playing }
+
     fun canReuse(request: Request): Boolean {
         val preparedUri = player.currentMediaItem?.localConfiguration?.uri?.toString()
         return current?.url == request.url &&

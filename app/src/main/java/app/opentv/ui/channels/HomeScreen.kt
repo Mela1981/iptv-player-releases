@@ -49,6 +49,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.rememberCoroutineScope
+import app.opentv.ui.player.VideoTransition
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -337,6 +338,8 @@ fun HomeScreen(
     // cuts the recording and can get a single-connection account banned. So every jump to full-screen
     // live is funnelled through [requestLive]: with a recording active it asks first.
     var pendingLiveChannel by remember { mutableStateOf<Channel?>(null) }
+    val previewView = remember { arrayOfNulls<androidx.media3.ui.PlayerView>(1) }
+    var opening by remember { mutableStateOf(false) }
     val externalDefault by settings.externalPlayerDefault.collectAsState()
     // inApp = true forces OpenTV's own player even when the "external player" setting is on (the
     // menu's "Watch in OpenTV"). Otherwise the setting decides.
@@ -349,8 +352,20 @@ fun HomeScreen(
         PlaybackQueue.items = rows.map {
             PlaybackQueue.Item(it.primary.id, it.shownName, it.primary.logoUrl, it.primary.number)
         }
-        liveSession.prepareHandoff(LivePlaybackSession.Surface.PLAYER)
-        onPlayChannel(channel)
+        if (opening) return
+        opening = true
+        recordScope.launch {
+            try {
+                // El mismo canal que ya se ve en chico crece hasta llenar la pantalla; otro, abre directo
+                if (liveSession.controller.playingChannelId == channel.id) {
+                    VideoTransition.freeze(previewView[0], liveSession.controller.player, VideoTransition.Kind.TO_FULL)
+                }
+                liveSession.prepareHandoff(LivePlaybackSession.Surface.PLAYER)
+                onPlayChannel(channel)
+            } finally {
+                opening = false
+            }
+        }
     }
     var pendingInApp by remember { mutableStateOf(false) }
     fun requestLive(channel: Channel, inApp: Boolean = false) {
@@ -704,6 +719,7 @@ fun HomeScreen(
                     nowMillis = nowMillis,
                     onWatch = { highlightedRow?.let { goFullscreen(it.primary) } },
                     previewPlayer = if (previewVisible && screenResumed) previewController.player else null,
+                    onPreviewView = { previewView[0] = it },
                     isRecording = highlightedRow?.primary?.id?.let { id ->
                         activeRecordings.any { it.channelId == id }
                     } == true,

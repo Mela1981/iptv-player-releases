@@ -7,6 +7,10 @@ package app.opentv.ui
 
 import androidx.compose.material.icons.filled.Home
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.key
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.animateDpAsState
 import app.opentv.R
 import app.opentv.core.findActivity
@@ -102,6 +106,7 @@ enum class Tab(val labelRes: Int, val icon: ImageVector) {
     LIBRARY(R.string.nav_library, Icons.Filled.VideoLibrary),
 }
 
+private const val TAB_FADE_MILLIS = 170
 private val RAIL_COLLAPSED = 76.dp
 private val RAIL_EXPANDED = 236.dp
 
@@ -148,10 +153,13 @@ fun MainScreen(
     }
     // The default/home tab is the first visible one — Live TV.
     val homeTab = visibleTabs.first()
+    val shownTab = remember { arrayOfNulls<Tab>(1) }
 
     // Saveable: this screen is rebuilt when you come back from the player or a detail page, and a plain
     // remember dropped you on the home tab instead of the one you left from.
     var tab by rememberSaveable { mutableStateOf(homeTab) }
+    // Se volvió al Inicio con Atrás: el control tiene que quedar en algo, y es la portada
+    var backHome by remember { mutableStateOf(false) }
 
     // If the selected tab gets hidden (its type toggled off while it's open), drop back to the
     // home tab so the content area never tries to show a tab that's no longer there.
@@ -160,7 +168,7 @@ fun MainScreen(
     }
 
     // Back from a non-home tab returns to the home tab rather than dropping out of the app.
-    BackHandler(enabled = isCurrentDestination && tab != homeTab) { tab = homeTab }
+    BackHandler(enabled = isCurrentDestination && tab != homeTab) { backHome = true; tab = homeTab }
 
     // On the home tab, Back would otherwise drop straight out to the TV launcher — one stray press
     // and you've closed the app. Ask first. (A dialog or panel open in a child screen swallows Back
@@ -183,7 +191,18 @@ fun MainScreen(
         )
     }
 
+    // Cada pestaña entra con un fundido corto en vez de un corte seco. La primera vez no: ya viene con el resto
+    val entrance = remember(tab) { Animatable(if (shownTab[0] == null || shownTab[0] == tab) 1f else 0f) }
+    LaunchedEffect(tab) {
+        shownTab[0] = tab
+        entrance.animateTo(1f, tween(TAB_FADE_MILLIS))
+    }
+
     val tabContent: @Composable () -> Unit = {
+      key(tab.ordinal) {
+        val memory = rememberFocusMemory(HERO_FOCUS.takeIf { backHome && tab == homeTab })
+        LaunchedEffect(Unit) { backHome = false }
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = entrance.value }) { WithFocusMemory(memory) {
             when (tab) {
                 Tab.HOME -> HomeDashboard(
                     tabs = visibleTabs,
@@ -228,6 +247,8 @@ fun MainScreen(
                 )
                 Tab.LIBRARY -> LibraryScreen(onPlay = onPlayDownload, onPlayRecording = onPlayRecording)
             }
+        } }
+      }
     }
 
     // A phone held upright: no room for a side rail next to the content, so the tabs move to a

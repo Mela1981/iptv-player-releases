@@ -49,6 +49,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
+import app.opentv.ui.remembersFocus
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -108,12 +109,12 @@ fun SettingsHubScreen(
 
         Spacer(Modifier.height(20.dp))
 
-        LazyColumn(
+        app.opentv.ui.WithFocusMemory { LazyColumn(
             verticalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier.widthIn(max = 760.dp),
         ) {
             items(entries) { entry -> HubRow(entry) }
-        }
+        } }
     }
 }
 
@@ -131,6 +132,7 @@ private fun HubRow(entry: HubEntry) {
         Modifier
             .fillMaxWidth()
             .onFocusChanged { focused = it.isFocused }
+            .remembersFocus(entry.title)
             .clip(RoundedCornerShape(14.dp))
             .background(
                 if (focused) MaterialTheme.colorScheme.primaryContainer

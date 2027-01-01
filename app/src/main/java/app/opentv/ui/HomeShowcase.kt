@@ -106,6 +106,8 @@ private val MenuFill = Color(0xFF1C1F26)
 private val CardFill = Color(0xFF1C1F26)
 
 private const val HERO_ITEMS = 8
+/** La portada, para [FocusMemory]. */
+internal const val HERO_FOCUS = "hero"
 /** Pósters por fila. */
 private const val ROW_ITEMS = 20
 private const val GENRE_ROWS = 6
@@ -540,6 +542,7 @@ private fun HeroPager(items: List<ShowItem>, wide: Boolean, onOpen: (ShowItem) -
             Modifier
                 .fillMaxSize()
                 .then(if (wide) Modifier.focusRing(shape) else Modifier)
+                .remembersFocus(HERO_FOCUS)
                 .clickable { items.getOrNull(pager.currentPage)?.let(onOpen) },
         )
     }
@@ -620,19 +623,20 @@ private fun LazyListScope.posterRow(
                 contentPadding = PaddingValues(horizontal = edge, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(if (wide) 14.dp else 10.dp),
             ) {
-                items(shows, key = { it.key }) { base -> PosterTile(completed[base.key] ?: base, if (wide) 128.dp else 112.dp) { onOpen(base) } }
+                items(shows, key = { it.key }) { base -> PosterTile(completed[base.key] ?: base, if (wide) 128.dp else 112.dp, "$id:${base.key}") { onOpen(base) } }
             }
         }
     }
 }
 
 @Composable
-private fun PosterTile(item: ShowItem, width: Dp, onClick: () -> Unit) {
+private fun PosterTile(item: ShowItem, width: Dp, focusKey: String, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(12.dp)
     Box(
         Modifier.width(width).aspectRatio(2f / 3f).clip(shape)
             .onFocusChanged { focused = it.isFocused }
+            .remembersFocus(focusKey)
             .clickable(onClickLabel = item.title, onClick = onClick)
             .semantics { contentDescription = item.title },
     ) {

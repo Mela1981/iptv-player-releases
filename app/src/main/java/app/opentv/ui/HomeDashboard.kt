@@ -45,7 +45,9 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -118,10 +120,10 @@ fun HomeDashboard(
     val liveNow = rememberLiveNow(enabled = Tab.LIVE in tabs && conLicencia)
 
     // Último canal en vivo visto (lo guarda el reproductor al sintonizar)
-    var lastChannel by remember { mutableStateOf<Channel?>(null) }
+    var lastChannel by remember { mutableStateOf(HomeSnapshot.lastChannel?.takeIf { it.id == settings.lastChannelId }) }
     LaunchedEffect(Unit) {
         val id = settings.lastChannelId
-        if (id != 0L && Tab.LIVE in tabs) lastChannel = runCatching { graph.catalogRepository.channel(id) }.getOrNull()
+        if (id != 0L && Tab.LIVE in tabs) lastChannel = runCatching { graph.catalogRepository.channel(id) }.getOrNull().also { HomeSnapshot.lastChannel = it }
     }
 
     // Las películas y series se bajan al abrir su pestaña; si aún no están, el Inicio las pide en
@@ -137,12 +139,14 @@ fun HomeDashboard(
     // Estrenos: de lo último que agregó el proveedor, primero los de año más reciente
     val moviesFlow = remember { graph.catalogRepository.recentlyAddedMovies(200) }
     val seriesFlow = remember { graph.catalogRepository.recentlyAddedSeries(200) }
-    val recentMovies by moviesFlow.collectAsState(initial = emptyList())
-    val recentSeries by seriesFlow.collectAsState(initial = emptyList())
+    val recentMovies by moviesFlow.collectAsState(initial = HomeSnapshot.movies)
+    val recentSeries by seriesFlow.collectAsState(initial = HomeSnapshot.series)
     // Las categorías para adultos nunca aparecen en el Inicio
-    val vodCategories by produceState(VodHomeCategories(), recentMovies.size, recentSeries.size) {
+    val vodCategories by produceState(HomeSnapshot.categories, recentMovies.size, recentSeries.size) {
         value = runCatching { loadVodHomeCategories(graph) }.getOrDefault(VodHomeCategories())
+        HomeSnapshot.categories = value
     }
+    SideEffect { HomeSnapshot.movies = recentMovies; HomeSnapshot.series = recentSeries }
     // El año con que se ordena cada título queda fijo mientras la pantalla está abierta: al
     // completarse la ficha (año, imagen) los estrenos no saltan de lugar.
     val years = remember { HashMap<String, Int>() }
@@ -184,10 +188,24 @@ fun HomeDashboard(
     )
 }
 
+/**
+ * Lo último que mostró el Inicio. La pantalla se desarma al abrir un canal o una ficha; sin esto, al
+ * volver partía vacía, parpadeaba mientras leía todo de nuevo y perdía el lugar donde estaba el usuario.
+ */
+internal object HomeSnapshot {
+    var movies: List<Movie> = emptyList()
+    var series: List<Series> = emptyList()
+    var categories = VodHomeCategories()
+    var lastChannel: Channel? = null
+    var liveNow: List<LiveNowItem> = emptyList()
+    /** Lo oculto y bloqueado cuando se armó [liveNow]: si cambió, no se reutiliza. */
+    var liveNowRules: Any? = null
+}
+
 /** Entrada suave al abrir el Inicio: cada tarjeta aparece un poco después de la anterior. */
 @Composable
 private fun rememberEntrance(index: Int): Float {
-    var shown by remember { mutableStateOf(false) }
+    var shown by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) { shown = true }
     val progress by animateFloatAsState(
         targetValue = if (shown) 1f else 0f,
@@ -225,6 +243,7 @@ internal fun LastChannelCard(channel: Channel, onClick: () -> Unit) {
             .background(Brush.horizontalGradient(listOf(Color(0xFF2C2F38), Color(0xFF1B1D23))))
             .border(BorderStroke(if (focused) 3.dp else 1.dp, if (focused) Color.White else Color(0x33E10600)), shape)
             .onFocusChanged { focused = it.isFocused }
+            .remembersFocus("last")
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,

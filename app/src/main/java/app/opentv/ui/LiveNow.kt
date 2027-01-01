@@ -131,11 +131,18 @@ private suspend fun loadLiveNow(graph: ServiceLocator.Graph): List<LiveNowItem> 
 @Composable
 internal fun rememberLiveNow(enabled: Boolean): List<LiveNowItem> {
     val graph = ServiceLocator.get(LocalContext.current)
-    val items by produceState(emptyList<LiveNowItem>(), enabled) {
+    val settings = graph.settings
+    val rules = listOf(
+        settings.hiddenUnlocked.value, settings.hiddenCategories.value,
+        settings.userHiddenLiveCategories.value, settings.offCategories.value,
+    )
+    val items by produceState(if (enabled && HomeSnapshot.liveNowRules == rules) HomeSnapshot.liveNow else emptyList(), enabled) {
         if (!enabled) { value = emptyList(); return@produceState }
         while (true) {
             try {
                 value = withContext(Dispatchers.IO) { loadLiveNow(graph) }
+                HomeSnapshot.liveNow = value
+                HomeSnapshot.liveNowRules = rules
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -165,7 +172,7 @@ private fun LiveNowCard(item: LiveNowItem, onClick: () -> Unit) {
     val shape = RoundedCornerShape(12.dp)
     Column(
         Modifier.width(236.dp).height(112.dp).clip(shape).background(Color(0xFF1C1F26))
-            .focusRing(shape).clickable(onClick = onClick),
+            .focusRing(shape).remembersFocus("now:${item.channel.id}").clickable(onClick = onClick),
     ) {
         Row(Modifier.weight(1f).padding(start = 10.dp, end = 12.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             ChannelLogo(item.channel, 56.dp)
