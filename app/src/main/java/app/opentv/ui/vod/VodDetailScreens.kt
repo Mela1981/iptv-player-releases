@@ -438,7 +438,7 @@ fun SeriesDetailScreen(
                 SeriesPosterRow(stringResource(R.string.vod_more_like_this), moreLike, onOpenSeries)
             }
         }
-     }
+    } }
 }
 
 // ---- Shared detail pieces ----------------------------------------------------------------------
