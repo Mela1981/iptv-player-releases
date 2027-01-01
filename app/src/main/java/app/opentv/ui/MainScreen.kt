@@ -106,6 +106,8 @@ enum class Tab(val labelRes: Int, val icon: ImageVector) {
     LIBRARY(R.string.nav_library, Icons.Filled.VideoLibrary),
 }
 
+/** No parte de cero: el armado de una pestaña pesada se vería como un pantallazo negro. */
+private const val TAB_FADE_FROM = 0.45f
 private const val TAB_FADE_MILLIS = 140
 private val RAIL_COLLAPSED = 76.dp
 private val RAIL_EXPANDED = 236.dp
@@ -192,7 +194,7 @@ fun MainScreen(
     }
 
     // Cada pestaña entra con un fundido corto en vez de un corte seco. La primera vez no: ya viene con el resto
-    val entrance = remember(tab) { Animatable(if (shownTab[0] == null || shownTab[0] == tab) 1f else 0f) }
+    val entrance = remember(tab) { Animatable(if (shownTab[0] == null || shownTab[0] == tab) 1f else TAB_FADE_FROM) }
     LaunchedEffect(tab) {
         shownTab[0] = tab
         entrance.animateTo(1f, tween(TAB_FADE_MILLIS))

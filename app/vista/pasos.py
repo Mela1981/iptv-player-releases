@@ -12,7 +12,7 @@ peli('c0-atras-inicio', lambda: k(ATRAS)); foto('c1-inicio'); say('inicio', foco
 # ---- Del Inicio a un canal y de vuelta
 k(ABA, ABA); say('foco', foco()); foto('c2', .1); a = foco(); k(OK, t=6); foto('c3-desde-inicio', .1); peli('c4-volver-inicio', lambda: k(ATRAS)); b = foco(); foto('c5', .1); ok(f'vuelve {a} {b}', a and b and a[0] == b[0])
 # ---- Serie: volver de un episodio
-k(ABA); k(DER); k(OK, t=4); foto('d0-serie', .1); k(*[ABA] * 7); a = foco(); foto('d1', .1); k(OK, t=6); foto('d2-episodio', .1); k(ATRAS, t=3); b = foco(); foto('d3', .1); ok(f'vuelve al episodio {a} {b}', a and b and a[0] == b[0])
+k(ABA); k(DER); k(OK, t=4); foto('d0-serie', .1); k(*[ABA] * 4); a = foco(); foto('d1', .1); k(OK, t=6); foto('d2-episodio', .1); k(ATRAS, t=3); b = foco(); foto('d3', .1); ok(f'vuelve al episodio {a} {b}', a and b and a[0] == b[0])
 k(ATRAS, t=2)
 # ---- Celular
 adb('shell', 'am', 'force-stop', P); adb('shell', 'wm', 'size', 'reset'); adb('shell', 'wm', 'density', 'reset'); time.sleep(4); abrir(); foto('e0-celular')

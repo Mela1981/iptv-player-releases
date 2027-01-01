@@ -340,7 +340,7 @@ fun SeriesDetailScreen(
     }
 
     val s = series
-    val episodes by (s?.let { viewModel.episodes(it) } ?: viewModel.noEpisodes)
+    val episodes by remember(s?.sourceId, s?.seriesId) { s?.let { viewModel.episodes(it) } ?: viewModel.noEpisodes }
         .collectAsState(initial = emptyList())
 
     // Al volver de un episodio el control queda en ese episodio. La lista se espera un momento: si la

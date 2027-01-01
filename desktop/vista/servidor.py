@@ -57,7 +57,7 @@ def api(q):
     if a == 'get_series_categories': return cat(['NOVEDADES', 'POLICIAL', 'NIÑOS'])
     if a == 'get_series': return [{'series_id': i + 1, 'name': n, 'cover': f'{B}/s/{i}.jpg', 'category_id': str(i % 3 + 1), 'last_modified': str(now - i * 8000), 'plot': 'En una ciudad donde nunca oscurece, un equipo investiga casos que nadie quiere resolver.', 'rating': str(round(8.9 - i * .2, 1)), 'backdrop_path': [f'{B}/t/{i}.jpg'], 'genre': 'Policial', 'releaseDate': '2025-08-10'} for i, n in enumerate(SERIES)]
     if a == 'get_series_info':
-        ep = lambda t, e: {'id': f'{t}{e:02}', 'season': t, 'episode_num': e, 'title': ['El comienzo', 'Sin salida', 'La llamada', 'Doble fondo', 'Regreso'][e - 1], 'container_extension': 'mp4', 'info': {'plot': 'El equipo recibe una pista que cambia todo lo que creían saber del caso.', 'movie_image': f'{B}/e/{t}{e}.jpg'}}
+        ep = lambda t, e: {'id': f'{q["series_id"]}{t}{e:02}', 'season': t, 'episode_num': e, 'title': ['El comienzo', 'Sin salida', 'La llamada', 'Doble fondo', 'Regreso'][e - 1], 'container_extension': 'mp4', 'info': {'plot': 'El equipo recibe una pista que cambia todo lo que creían saber del caso.', 'movie_image': f'{B}/e/{t}{e}.jpg'}}
         return {'info': {'cast': 'Laura Paz, Diego Mora', 'director': 'Tomás Reyes'}, 'episodes': {str(t): [ep(t, e) for e in range(1, 6)] for t in (1, 2)}}
     return {'user_info': {'auth': 1, 'exp_date': str(now + 90 * 86400), 'max_connections': '1'}}
 

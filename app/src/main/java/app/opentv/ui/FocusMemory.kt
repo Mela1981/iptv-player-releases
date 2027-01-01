@@ -72,8 +72,8 @@ fun Modifier.remembersFocus(key: String): Modifier {
         // Recién armada puede no estar medida todavía: se intenta unos cuadros
         var tries = 0
         while (memory.pending && memory.key == key && tries++ < 20) {
-            withFrameNanos { }
             runCatching { requester.requestFocus() }
+            withFrameNanos { }
         }
     }
     return this.focusRequester(requester).onFocusChanged { if (it.isFocused) memory.focused(key) }

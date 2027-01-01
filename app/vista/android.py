@@ -59,7 +59,7 @@ def peli(n, hacer, seg=4, ini=.0, fps=12):
     """Graba la pantalla mientras [hacer] y deja una lámina con los cuadros."""
     p = sp.Popen(['adb', 'shell', 'screenrecord', '--bit-rate', '12000000', '--time-limit', str(seg + 2), '/sdcard/r.mp4']); time.sleep(1.2)
     hacer(); p.wait(); time.sleep(.5); adb('pull', '/sdcard/r.mp4', 'r.mp4')
-    sh(f'ffmpeg -loglevel error -y -i r.mp4 -vf "fps=25,mpdecimate=hi=64*6:lo=64*3:frac=0.02,scale=380:-2,tile=4x5" -frames:v 1 -fps_mode vfr -q:v 5 fotos/{n}.jpg')
+    sh(f'ffmpeg -loglevel error -y -i r.mp4 -vf "mpdecimate=hi=64*4:lo=64*2:frac=0.005,scale=380:-2,tile=4x5" -frames:v 1 -fps_mode vfr -q:v 5 fotos/{n}.jpg')
 def quitar():
     for x in ('Ahora no', 'Más tarde', 'Entendido'):
         if x in textos(): tocar(x)

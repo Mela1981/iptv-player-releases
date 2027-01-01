@@ -234,7 +234,8 @@ fun PlayerScreen(
         mutableIntStateOf(aspectKey?.let(settings::aspectFor) ?: settings.playerResizeMode.value)
     }
 
-    var controlsVisible by remember { mutableStateOf(true) }
+    // Parte oculta: al abrir un canal manda el cartel, y la barra alcanzaba a asomarse debajo
+    var controlsVisible by remember { mutableStateOf(false) }
 
     // ---- Channel banner ----------------------------------------------------------------
     // The channel the banner is describing, and the guide data for it. [bannerChannelId] is set
@@ -327,10 +328,12 @@ fun PlayerScreen(
     // hasta que llega su video. Viniendo de la guía con el mismo canal no hay nada que tapar.
     var tuning by remember { mutableStateOf(if (liveSession.openedFromGuide) Tuning.DONE else Tuning.ASKED) }
     LaunchedEffect(state, tuning) {
-        when (state) {
+        when (val now = state) {
             is PlayerController.State.Buffering -> if (tuning == Tuning.ASKED) tuning = Tuning.LOADING
             is PlayerController.State.Playing -> if (tuning == Tuning.LOADING) tuning = Tuning.DONE
-            is PlayerController.State.Error, PlayerController.State.Ended -> if (tuning == Tuning.LOADING) tuning = Tuning.DONE
+            // Mientras se va a reintentar solo, no se muestra como falla
+            is PlayerController.State.Error -> if (tuning == Tuning.LOADING && !now.canRetry) tuning = Tuning.DONE
+            PlayerController.State.Ended -> if (tuning == Tuning.LOADING) tuning = Tuning.DONE
             else -> Unit
         }
     }
@@ -887,7 +890,7 @@ fun PlayerScreen(
                 }
             }
 
-            is PlayerController.State.Error -> {
+            is PlayerController.State.Error -> if (tuning == Tuning.DONE) {
                 Box(
                     Modifier
                         .fillMaxSize()

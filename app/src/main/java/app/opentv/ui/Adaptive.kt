@@ -34,7 +34,13 @@ fun LandscapeOnPhones() {
     val activity = LocalContext.current.findActivity() ?: return
     val isPhone = LocalConfiguration.current.smallestScreenWidthDp < COMPACT_WIDTH_DP
     DisposableEffect(activity, isPhone) {
-        if (isPhone) activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        if (isPhone) {
+            // El giro del sistema hace rotar la imagen entera; con esto solo se funde
+            activity.window.attributes = activity.window.attributes.apply {
+                rotationAnimation = android.view.WindowManager.LayoutParams.ROTATION_ANIMATION_CROSSFADE
+            }
+            activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        }
         onDispose {
             if (isPhone) activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_FULL_USER
         }
