@@ -203,7 +203,7 @@ jobs:
           gradle-version: '8.13'
       - name: Compilar y probar
         run: |
-          GITHUB_RUN_NUMBER=900 gradle :app:assembleGithubRelease :app:testGithubReleaseUnitTest --tests '*VideoFrameTest' --tests '*RemoteFocusRulesTest' --tests '*LicenciaRulesTest' --tests '*GuidePreviewPolicyTest' --no-daemon -q 2>&1 | grep -v '^w:' ; test ${PIPESTATUS[0]} -eq 0
+          GITHUB_RUN_NUMBER=900 gradle :app:assembleGithubRelease :app:testGithubReleaseUnitTest --tests '*VideoFrameTest' --tests '*RemoteFocusRulesTest' --tests '*LicenciaRulesTest' --tests '*GuidePreviewPolicyTest' --no-daemon -q
           cp app/build/outputs/apk/github/release/app-github-release.apk app/vista/app.apk
           sudo apt-get update -q && sudo apt-get install -yq ffmpeg fonts-dejavu-core >/dev/null
           pip install -q --break-system-packages pillow || pip install -q pillow
