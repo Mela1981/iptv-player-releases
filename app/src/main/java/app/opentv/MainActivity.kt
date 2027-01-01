@@ -400,7 +400,7 @@ private fun OpenTvApp(isTelevision: Boolean) {
             popEnterTransition = { androidx.compose.animation.EnterTransition.None },
             popExitTransition = { if (video()) androidx.compose.animation.ExitTransition.None else fadeOut(tween(SCREEN_FADE_MILLIS)) },
         ) {
-            composable(Routes.ADD_SOURCE) {
+            screen(Routes.ADD_SOURCE) {
                 AddSourceScreen(
                     viewModel = sourcesViewModel,
                     onFinished = {
@@ -411,8 +411,8 @@ private fun OpenTvApp(isTelevision: Boolean) {
                 )
             }
 
-            composable(Routes.EDIT_SOURCE) { entry ->
-                val sourceId = entry.arguments?.getString("sourceId")?.toLongOrNull() ?: return@composable
+            screen(Routes.EDIT_SOURCE) { entry ->
+                val sourceId = entry.arguments?.getString("sourceId")?.toLongOrNull() ?: return@screen
                 AddSourceScreen(
                     viewModel = sourcesViewModel,
                     editingSourceId = sourceId,
@@ -490,14 +490,14 @@ private fun OpenTvApp(isTelevision: Boolean) {
                 )
             }
 
-            composable(Routes.PROFILES) {
+            screen(Routes.PROFILES) {
                 ProfilesScreen(
                     viewModel = profilesViewModel,
                     onBack = { navController.popSafely() },
                 )
             }
 
-            composable(Routes.SEARCH) { entry ->
+            screen(Routes.SEARCH) { entry ->
                 val initialQuery = entry.arguments?.getString("q")
                     ?.let { runCatching { java.net.URLDecoder.decode(it, "UTF-8") }.getOrDefault(it) }
                     .orEmpty()
@@ -519,7 +519,7 @@ private fun OpenTvApp(isTelevision: Boolean) {
                 )
             }
 
-            composable(Routes.SETTINGS_HUB) {
+            screen(Routes.SETTINGS_HUB) {
                 SettingsHubScreen(
                     onOpenProviders = { navController.navigate(Routes.PROVIDERS) },
                     onOpenAddons = { navController.navigate(Routes.ADDONS) },
@@ -538,31 +538,31 @@ private fun OpenTvApp(isTelevision: Boolean) {
                 )
             }
 
-            composable(Routes.SYNC) {
+            screen(Routes.SYNC) {
                 SyncScreen(onBack = { navController.popSafely() })
             }
 
-            composable(Routes.REC_SETTINGS) {
+            screen(Routes.REC_SETTINGS) {
                 RecordingSettingsScreen(onBack = { navController.popSafely() })
             }
 
-            composable(Routes.CHANNELS) {
+            screen(Routes.CHANNELS) {
                 ChannelManagerScreen(onBack = { navController.popSafely() })
             }
 
-            composable(Routes.CATEGORIES) {
+            screen(Routes.CATEGORIES) {
                 CategorySettingsScreen(onBack = { navController.popSafely() })
             }
 
-            composable(Routes.WEB_MANAGER) {
+            screen(Routes.WEB_MANAGER) {
                 WebManagerScreen(onBack = { navController.popSafely() })
             }
 
-            composable(Routes.PARENTAL) {
+            screen(Routes.PARENTAL) {
                 ParentalControlsScreen(onBack = { navController.popSafely() })
             }
 
-            composable(Routes.PROVIDERS) {
+            screen(Routes.PROVIDERS) {
                 ProvidersScreen(
                     viewModel = sourcesViewModel,
                     onAddSource = { navController.navigate(Routes.ADD_SOURCE) },
@@ -571,33 +571,33 @@ private fun OpenTvApp(isTelevision: Boolean) {
                 )
             }
 
-            composable(Routes.ADDONS) {
+            screen(Routes.ADDONS) {
                 StremioAddonsScreen(onBack = { navController.popSafely() })
             }
 
-            composable(Routes.DIAGNOSTICS) {
+            screen(Routes.DIAGNOSTICS) {
                 DiagnosticsScreen(
                     onBack = { navController.popSafely() },
                     onOpenOptimise = { navController.navigate(Routes.OPTIMISE) },
                 )
             }
-            composable(Routes.OPTIMISE) {
+            screen(Routes.OPTIMISE) {
                 app.opentv.ui.settings.OptimiseScreen(onBack = { navController.popSafely() })
             }
 
-            composable(Routes.LICENCIA) {
+            screen(Routes.LICENCIA) {
                 app.opentv.ui.settings.LicenciaScreen(onBack = { navController.popSafely() })
             }
 
-            composable(Routes.ABOUT) {
+            screen(Routes.ABOUT) {
                 AboutScreen(onBack = { navController.popSafely() })
             }
 
-            composable(Routes.EPG_SETTINGS) {
+            screen(Routes.EPG_SETTINGS) {
                 EpgSettingsScreen(onBack = { navController.popSafely() })
             }
 
-            composable(Routes.APP_SETTINGS) {
+            screen(Routes.APP_SETTINGS) {
                 AppSettingsScreen(
                     onBack = { navController.popSafely() },
                     onOpenCategories = { navController.navigate(Routes.CATEGORIES) },
@@ -612,8 +612,8 @@ private fun OpenTvApp(isTelevision: Boolean) {
                 )
             }
 
-            composable(Routes.SERIES_DETAIL) { entry ->
-                val seriesId = entry.arguments?.getString("seriesId")?.toLongOrNull() ?: return@composable
+            screen(Routes.SERIES_DETAIL) { entry ->
+                val seriesId = entry.arguments?.getString("seriesId")?.toLongOrNull() ?: return@screen
                 SeriesDetailScreen(
                     seriesId = seriesId,
                     viewModel = vodViewModel,
@@ -629,8 +629,8 @@ private fun OpenTvApp(isTelevision: Boolean) {
                 )
             }
 
-            composable(Routes.MOVIE_DETAIL) { entry ->
-                val movieId = entry.arguments?.getString("movieId")?.toLongOrNull() ?: return@composable
+            screen(Routes.MOVIE_DETAIL) { entry ->
+                val movieId = entry.arguments?.getString("movieId")?.toLongOrNull() ?: return@screen
                 MovieDetailScreen(
                     movieId = movieId,
                     viewModel = vodViewModel,
@@ -657,7 +657,7 @@ private fun OpenTvApp(isTelevision: Boolean) {
                 )
             }
 
-            composable(Routes.PERSON) { entry ->
+            screen(Routes.PERSON) { entry ->
                 val name = entry.arguments?.getString("name")
                     ?.let { java.net.URLDecoder.decode(it, "UTF-8") }.orEmpty()
                 PersonScreen(
@@ -715,6 +715,14 @@ private fun OpenTvApp(isTelevision: Boolean) {
 }
 
 private const val SCREEN_FADE_MILLIS = 180
+
+/** Una pantalla con fondo propio: sin él, durante el fundido se ve la de atrás entre sus textos. */
+private fun androidx.navigation.NavGraphBuilder.screen(
+    route: String,
+    content: @Composable (androidx.navigation.NavBackStackEntry) -> Unit,
+) = composable(route) { entry ->
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) { content(entry) }
+}
 
 /**
  * A slim banner shown 30 seconds before a scheduled recording takes over the screen (single-

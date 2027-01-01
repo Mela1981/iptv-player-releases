@@ -106,7 +106,7 @@ enum class Tab(val labelRes: Int, val icon: ImageVector) {
     LIBRARY(R.string.nav_library, Icons.Filled.VideoLibrary),
 }
 
-private const val TAB_FADE_MILLIS = 170
+private const val TAB_FADE_MILLIS = 140
 private val RAIL_COLLAPSED = 76.dp
 private val RAIL_EXPANDED = 236.dp
 
