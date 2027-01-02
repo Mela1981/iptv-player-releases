@@ -1,19 +1,29 @@
 u = ctypes.windll.user32
 def rel(x, y, t=.4): clic(x, y + 23, t)
+def cerrar(): subprocess.run('taskkill /im "MM IPTV.exe" /f', shell=True, capture_output=True); time.sleep(2)
+def abrir(t=9): global p; p = subprocess.Popen([exe]); time.sleep(t)
 clic(1068, 585, 1)
 pyperclip.copy('Servidor: http://127.0.0.1:8000\nUsuario: ana\nContraseña: clave')
-clic(1396, 447); g.hotkey('ctrl', 'v'); foto('w01-pegado', 1); clic(1440, 743); foto('w02-inicio', 12)
-g.moveTo(900, 900); g.scroll(-1500); foto('w03-filas', 2)
-g.scroll(3000); time.sleep(1); rel(300, 39); foto('w04-inicio-peliculas', 3)
-rel(46, 268-23); time.sleep(3); rel(500, 250); time.sleep(2); foto('w05-ficha', 1)
-# Película: reproducir, adelantar y volver
-rel(478, 426, 9); foto('w06-pelicula', 1)
-g.moveTo(960, 960); time.sleep(.5); clic(960, 943); foto('w07-adelantada', 4)
-g.press('f'); foto('w08-completa', 6); g.moveTo(700, 500); g.moveTo(760, 560); foto('w085-completa-controles', .6); g.press('esc'); foto('w09-vuelta', 3); g.press('esc'); foto('w10-ficha-despues', 2); g.press('esc'); time.sleep(1)
-rel(46, 183, 3); rel(900, 480, 9); foto('w11-canal', 1)
-g.press('l'); foto('w12-lista', 2); g.press('esc'); time.sleep(1); g.press('down'); foto('w13-siguiente', 7); g.press('esc'); time.sleep(1)
-rel(46, 307, 3); rel(500, 250); foto('w14-serie', 4); g.press('esc'); time.sleep(1)
-rel(46, 121); foto('w15-inicio-historial', 4)
-rel(46, 183, 2); g.moveTo(900, 500); foto('w155-vivo', 1); rel(46, 121)
-h = u.FindWindowW(None, 'MM IPTV'); u.ShowWindow(h, 9); time.sleep(1); u.MoveWindow(h, 60, 30, 1000, 640, True); foto('w16-chica', 3)
-u.ShowWindow(h, 3); time.sleep(2); rel(46, 1009-46); foto('w17-ajustes', 2)
+clic(1396, 447); g.hotkey('ctrl', 'v'); time.sleep(1); clic(1440, 743); foto('w01-inicio', 12)
+ls = glob.glob(os.environ['APPDATA'] + r'\MM IPTV\cache\listas\*'); print([(os.path.basename(x).split('-')[1], os.path.getsize(x)) for x in ls]); ok('guardó las 6 listas', len(ls) == 6)
+# Proveedor caído: se cierra y se abre de nuevo
+cerrar(); E.caido = True; abrir(10); foto('w02-abre-caido', .1); rel(46, 183, 3); foto('w03-canales-caido', .1); time.sleep(3)
+E.caido = False; cerrar(); abrir(9); rel(46, 183, 3); rel(900, 480, 9); foto('w04-canal', .1)
+# Cortes
+E.cortar = True; time.sleep(5); foto('w05-cortado', .1); time.sleep(25); foto('w06-sigue-intentando', .1); E.cortar = False; time.sleep(20); foto('w07-vuelve', .1)
+E.pegado = True; time.sleep(22); foto('w08-pegado', .1); E.pegado = False; time.sleep(18); foto('w09-vuelve', .1)
+g.press('down'); foto('w10-siguiente', 7); g.press('esc'); time.sleep(1)
+# Película
+rel(46, 268-23); time.sleep(4); rel(500, 250); time.sleep(3); rel(478, 426, 9); foto('w11-pelicula', 1); g.press('esc'); time.sleep(1); g.press('esc'); time.sleep(1)
+# Actualizar con un clic a la versión publicada
+rel(46, 121); foto('w12-aviso', 2); antes = version(); 
+import ctypes.wintypes
+x, y = 1920 - 20 - 65, 1080 - 48 - 18
+for yy in (1014, 1004, 1020): clic(x, yy, 2)
+foto('w13-bajando', 1)
+for i in range(60):
+    time.sleep(5)
+    if version() != antes and version(): break
+    if i in (3, 8, 14): foto(f'w14-instalando-{i}', .1)
+time.sleep(20); foto('w15-nueva', 1); print(antes, version()); ok('se actualizó sola a la publicada', version() and version()[0] not in antes)
+t = subprocess.run('tasklist /fi "imagename eq MM IPTV.exe"', shell=True, capture_output=True, text=True).stdout; ok('la nueva quedó abierta', 'MM IPTV.exe' in t)

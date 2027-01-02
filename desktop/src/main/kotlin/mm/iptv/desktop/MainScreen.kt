@@ -122,11 +122,16 @@ private fun BarraEstado(state: AppState) {
             Text(texto, color = Brand.Muted, fontSize = 13.sp)
         }
         Spacer(Modifier.weight(1f))
-        if (nueva != null) {
-            Text("Hay una versión nueva: ${nueva.version}", color = Brand.Text, fontSize = 13.sp)
+        val avance = Updates.progreso
+        if (nueva != null && avance != null) {
+            CircularProgressIndicator({ avance }, Modifier.size(16.dp), color = Brand.Red, strokeWidth = 2.dp)
             Spacer(Modifier.width(12.dp))
-            Text("Descargar", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold,
-                modifier = Modifier.tocable(Pildora, Brand.Red, Color(0xFFFF241D), borde = false) { Updates.openInBrowser(nueva.url) }.padding(horizontal = 14.dp, vertical = 5.dp))
+            Text(if (avance < 1f) "Bajando la versión ${nueva.version}: ${(avance * 100).toInt()} %" else "Instalando. La app se cierra y se abre sola.", color = Brand.Text, fontSize = 13.sp)
+        } else if (nueva != null) {
+            Text(Updates.falla ?: "Hay una versión nueva: ${nueva.version}", color = Brand.Text, fontSize = 13.sp)
+            Spacer(Modifier.width(12.dp))
+            Text(if (Updates.falla == null && Updates.puedeSola(nueva)) "Actualizar ahora" else "Descargar", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.tocable(Pildora, Brand.Red, Color(0xFFFF241D), borde = false) { state.actualizar(nueva) }.padding(horizontal = 14.dp, vertical = 5.dp))
         }
     }
 }

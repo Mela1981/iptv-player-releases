@@ -91,7 +91,7 @@ jobs:
       - name: Descargar VLC
         shell: pwsh
         run: |
-          $v = "3.0.21"
+          $v = "3.0.23"
           curl.exe -L --fail --retry 3 -o vlc.zip "https://download.videolan.org/pub/videolan/vlc/$v/win64/vlc-$v-win64.zip"
           if ($LASTEXITCODE -ne 0) { throw "No se pudo descargar VLC" }
           Expand-Archive vlc.zip -DestinationPath vlctmp
@@ -151,7 +151,7 @@ jobs:
       - name: Descargar VLC
         shell: pwsh
         run: |
-          $v = "3.0.21"
+          $v = "3.0.23"
           curl.exe -L --fail --retry 3 -o vlc.zip "https://download.videolan.org/pub/videolan/vlc/$v/win64/vlc-$v-win64.zip"
           if ($LASTEXITCODE -ne 0) { throw "No se pudo descargar VLC" }
           Expand-Archive vlc.zip -DestinationPath vlctmp
@@ -175,7 +175,7 @@ jobs:
       - name: Empaquetar
         working-directory: desktop
         shell: bash
-        run: GITHUB_RUN_NUMBER=900 gradle createDistributable --no-daemon -q
+        run: GITHUB_RUN_NUMBER=100 gradle packageMsi --no-daemon -q
       - name: Fotos
         shell: pwsh
         run: |

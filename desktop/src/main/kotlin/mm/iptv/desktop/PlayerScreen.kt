@@ -111,11 +111,20 @@ fun PlayerScreen(state: AppState, req: PlayRequest) {
     var retries by remember { mutableIntStateOf(0) }
     var seekDrag by remember { mutableFloatStateOf(-1f) }
     var pendingStart by remember { mutableStateOf<PlayRequest?>(null) }
+    // Reintentos cuando se corta: [aviso] es lo que se le dice al usuario mientras tanto
+    var aviso by remember { mutableStateOf<String?>(null) }
+    var vuelta by remember { mutableIntStateOf(0) }
+    var seVio by remember { mutableStateOf(false) }
+    var sinAudio by remember { mutableIntStateOf(0) }
+    var avances by remember { mutableIntStateOf(0) }
+    var ultimoAvance by remember { mutableLongStateOf(0L) }
 
     fun start(r: PlayRequest) {
         current = r
         failure = null
         buffering = true
+        aviso = null; vuelta++
+        avances = 0; ultimoAvance = System.currentTimeMillis()
         timeMs = 0; lengthMs = 0
         val cache = Config.int("buffer", 1500).let { if (r.isLive) it else maxOf(it, 3000) }
         val opts = buildList {
@@ -129,15 +138,44 @@ fun PlayerScreen(state: AppState, req: PlayRequest) {
         r.channelId?.let { Config.lastChannel = it }
     }
 
+    /** Algo elegido por el usuario: los reintentos parten de cero. */
+    fun abrir(r: PlayRequest) { retries = 0; sinAudio = 0; seVio = false; start(r) }
+
+    /** Se cortó solo. Un canal que ya se estaba viendo se reintenta sin límite; uno que nunca abrió, unas pocas veces. */
+    fun cortado() {
+        if (aviso != null) return
+        isPlaying = false
+        if (retries >= limiteReintentos(current.isLive, seVio)) {
+            failure = if (current.isLive) "No se pudo reproducir. El canal puede estar fuera del aire." else "Se cortó la reproducción. Pulsa reproducir para seguir."
+            return
+        }
+        retries++
+        aviso = if (seVio) "Se cortó la señal. Reconectando…" else "El canal no responde. Probando de nuevo…"
+        vuelta++
+    }
+    LaunchedEffect(vuelta) {
+        if (aviso == null) return@LaunchedEffect
+        delay(esperaReintento(retries))
+        start(current)
+    }
+    // Veinte segundos seguidos sin cortes: la conexión se recuperó
+    LaunchedEffect(isPlaying, vuelta) { if (isPlaying) { delay(20_000); retries = 0 } }
+    // A veces el proveedor deja de mandar sin cerrar, y VLC se queda esperando con la imagen pegada
+    LaunchedEffect(current.url) {
+        while (current.isLive) {
+            delay(2_000)
+            if (isPlaying && aviso == null && avances > 20 && System.currentTimeMillis() - ultimoAvance > 12_000) cortado()
+        }
+    }
+
     fun zap(up: Boolean) {
         val r = current
         if (!r.isLive || r.queue.size < 2) return
         val i = r.queue.indexOfFirst { it.id == r.channelId }.coerceAtLeast(0)
         val dir = if (Config.bool("invertKeys", false)) !up else up
         val next = r.queue[(i + if (dir) -1 else 1).mod(r.queue.size)]
-        retries = 0
         state.recordChannel(next)
-        start(r.copy(title = next.display, url = next.url, channelId = next.id, logo = next.logo))
+        abrir(r.copy(title = next.display, url = next.url, channelId = next.id, logo = next.logo))
     }
 
     // Tamaño de la imagen: se vuelve a aplicar en cada canal, porque el recorte depende de su resolución
@@ -148,7 +186,7 @@ fun PlayerScreen(state: AppState, req: PlayRequest) {
         runCatching { applyAspect(player, aspect, component.videoSurfaceComponent()) }
     }
 
-    fun togglePause() { if (player.status().isPlaying) player.controls().setPause(true) else player.controls().play() }
+    fun togglePause() { if (failure != null) abrir(current) else if (player.status().isPlaying) player.controls().setPause(true) else player.controls().play() }
 
     fun handle(k: PlayerKey) {
         interaction++
@@ -175,30 +213,27 @@ fun PlayerScreen(state: AppState, req: PlayRequest) {
         val ui: (() -> Unit) -> Unit = { block -> SwingUtilities.invokeLater { block() } }
         player.events().addMediaPlayerEventListener(object : MediaPlayerEventAdapter() {
             override fun playing(mediaPlayer: MediaPlayer) = ui {
-                isPlaying = true; buffering = false; failure = null
+                isPlaying = true; buffering = false; failure = null; seVio = true; ultimoAvance = System.currentTimeMillis()
                 // Subtítulos apagados salvo que el usuario los active en Ajustes
                 if (!Config.bool("subtitles", false)) runCatching { mediaPlayer.subpictures().setTrack(-1) }
             }
             override fun paused(mediaPlayer: MediaPlayer) = ui { isPlaying = false }
             override fun stopped(mediaPlayer: MediaPlayer) = ui { isPlaying = false }
             override fun buffering(mediaPlayer: MediaPlayer, newCache: Float) = ui { buffering = newCache < 100f }
-            override fun timeChanged(mediaPlayer: MediaPlayer, newTime: Long) = ui { timeMs = newTime }
+            override fun timeChanged(mediaPlayer: MediaPlayer, newTime: Long) = ui { timeMs = newTime; avances++; ultimoAvance = System.currentTimeMillis() }
             override fun lengthChanged(mediaPlayer: MediaPlayer, newLength: Long) = ui { lengthMs = newLength }
             override fun finished(mediaPlayer: MediaPlayer) = ui {
                 isPlaying = false
-                // En vivo, si el canal se corta se vuelve a abrir solo (hasta 3 veces)
-                if (current.isLive && retries < 3) {
-                    retries++; start(current)
-                } else if (!current.isLive) {
-                    state.playing = null
+                when {
+                    current.isLive -> cortado()
+                    // Terminó mucho antes del final: fue un corte, y se sigue desde donde iba
+                    seCorto(timeMs, lengthMs) -> { current.resumeId?.let { Config.saveResume(it, timeMs) }; cortado() }
+                    else -> state.playing = null
                 }
             }
             override fun error(mediaPlayer: MediaPlayer) = ui {
-                if (current.isLive && retries < 3) {
-                    retries++; start(current)
-                } else {
-                    failure = "No se pudo reproducir. El canal puede estar fuera del aire."
-                }
+                if (!current.isLive && timeMs > 0) current.resumeId?.let { Config.saveResume(it, timeMs) }
+                cortado()
             }
         })
         val surface = component.videoSurfaceComponent()
@@ -252,7 +287,7 @@ fun PlayerScreen(state: AppState, req: PlayRequest) {
     LaunchedEffect(current.url, isPlaying) {
         if (!current.isLive || !isPlaying) return@LaunchedEffect
         delay(5_000)
-        if (player.status().isPlaying && player.audio().trackCount() <= 0 && retries < 3) { retries++; start(current) }
+        if (player.status().isPlaying && player.audio().trackCount() <= 0 && sinAudio < 3) { sinAudio++; start(current) }
     }
 
     // Controles: se ocultan a los 4 s sin mover el mouse (solo en pantalla completa)
@@ -282,7 +317,7 @@ fun PlayerScreen(state: AppState, req: PlayRequest) {
                     state = state,
                     queue = current.queue,
                     currentId = current.channelId,
-                    onPick = { ch -> retries = 0; state.recordChannel(ch); start(current.copy(title = ch.display, url = ch.url, channelId = ch.id, logo = ch.logo)) },
+                    onPick = { ch -> state.recordChannel(ch); abrir(current.copy(title = ch.display, url = ch.url, channelId = ch.id, logo = ch.logo)) },
                     onClose = { listOpen = false },
                 )
             }
@@ -292,7 +327,7 @@ fun PlayerScreen(state: AppState, req: PlayRequest) {
                 state = state,
                 req = current,
                 isPlaying = isPlaying,
-                status = failure ?: if (buffering) "Cargando…" else null,
+                status = failure ?: aviso ?: if (buffering) "Cargando…" else null,
                 timeMs = if (seekDrag >= 0) (seekDrag * lengthMs).toLong() else timeMs,
                 lengthMs = lengthMs,
                 volume = volume,
@@ -309,11 +344,19 @@ fun PlayerScreen(state: AppState, req: PlayRequest) {
                 onMute = { handle(PlayerKey.MUTE) },
                 onList = { handle(PlayerKey.LIST) },
                 onFullscreen = { handle(PlayerKey.FULLSCREEN) },
-                onQuality = { url -> retries = 0; start(current.copy(url = url)) },
+                onQuality = { url -> abrir(current.copy(url = url)) },
             )
         }
     }
 }
+
+/** Cuánto esperar antes del intento número [intento]: cada vez más, para no ahogar a un proveedor caído. */
+internal fun esperaReintento(intento: Int): Long = listOf(1_000L, 2_000L, 4_000L, 8_000L).getOrElse(intento - 1) { 15_000L }
+
+internal fun limiteReintentos(enVivo: Boolean, seVio: Boolean): Int = if (!enVivo || !seVio) 4 else Int.MAX_VALUE
+
+/** Una película que "termina" con más de minuto y medio por delante en realidad se cortó. */
+internal fun seCorto(tiempo: Long, largo: Long): Boolean = largo > 0 && tiempo in 1 until largo - 90_000
 
 private fun applyAspect(player: MediaPlayer, mode: Int, surface: java.awt.Component) {
     val video = player.video()

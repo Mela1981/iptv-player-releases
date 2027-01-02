@@ -199,6 +199,11 @@ class AppState {
         }
     }
 
+    /** La versión nueva: se instala sola si se puede; si no, se baja en el navegador. */
+    fun actualizar(r: Updates.Release) {
+        if (Updates.falla == null && Updates.puedeSola(r)) scope.launch { Updates.instalar(r) } else Updates.openInBrowser(r.url)
+    }
+
     fun touchSettings() { settingsVersion++ }
 
     // ---------------- Proveedores ----------------
@@ -226,36 +231,94 @@ class AppState {
     fun removeSource(id: String) {
         sources = sources.filter { it.id != id }
         Config.sources = sources
-        if (sources.isEmpty()) { playing = null; rawChannels = emptyList(); rawCategories = emptyList(); movies = emptyList(); series = emptyList() }
+        scope.launch(Dispatchers.IO) { ListCache.conservar(sources.map { it.id }) }
+        if (sources.isEmpty()) { vueltaVivo++; vueltaVod++; loadingLive = false; loadingVod = false; status = null; playing = null; rawChannels = emptyList(); rawCategories = emptyList(); movies = emptyList(); series = emptyList() }
         else refreshAll()
     }
 
     // ---------------- Carga ----------------
 
+    private class EnVivo(val cuenta: AccountInfo?, val categorias: List<Category>, val canales: List<Channel>)
+    private class Vod(val catPeliculas: List<Category>, val peliculas: List<Movie>, val catSeries: List<Category>, val series: List<Series>) {
+        val vacio get() = peliculas.isEmpty() && series.isEmpty()
+    }
+
+    private fun enVivo(src: SourceConfig, guardado: Boolean): EnVivo {
+        val c = Catalog(src, guardado)
+        return EnVivo(
+            if (guardado) null else runCatching { c.account() }.getOrNull(),
+            runCatching { c.liveCategories() }.getOrDefault(emptyList()),
+            runCatching { c.liveChannels() }.getOrDefault(emptyList()),
+        )
+    }
+
+    private fun vod(src: SourceConfig, guardado: Boolean): Vod {
+        val c = Catalog(src, guardado)
+        return Vod(c.movieCategories(), c.movies(), c.seriesCategories(), c.series())
+    }
+
+    private suspend fun <T> porProveedor(list: List<SourceConfig>, leer: (SourceConfig) -> T): List<T> =
+        withContext(Dispatchers.IO) { list.map { async { leer(it) } }.awaitAll() }
+
+    // Si se pide cargar de nuevo antes de terminar, vale solo la última vez
+    private var vueltaVivo = 0
+    private var vueltaVod = 0
+    private var fallasVivo = 0
+
+    /** Primero lo guardado en el PC, al instante; después lo del proveedor. Si no responde, queda lo guardado. */
     fun refreshLive() {
         val list = enabledSources
-        if (list.isEmpty()) { rawChannels = emptyList(); rawCategories = emptyList(); return }
+        val yo = ++vueltaVivo
+        if (list.isEmpty()) { rawChannels = emptyList(); rawCategories = emptyList(); loadingLive = false; status = null; return }
         loadingLive = true
-        status = "Cargando canales…"
+        status = null
         scope.launch {
             try {
-                val results = withContext(Dispatchers.IO) {
-                    list.map { src ->
-                        async {
-                            val c = Catalog(src)
-                            Triple(src.id to runCatching { c.account() }.getOrNull(), runCatching { c.liveCategories() }.getOrDefault(emptyList()), runCatching { c.liveChannels() }.getOrDefault(emptyList()))
-                        }
-                    }.awaitAll()
+                if (rawChannels.isEmpty()) {
+                    val antes = porProveedor(list) { enVivo(it, guardado = true) }
+                    if (yo != vueltaVivo) return@launch
+                    rawCategories = antes.flatMap { it.categorias }
+                    rawChannels = antes.flatMap { it.canales }
                 }
-                accounts = results.associate { it.first }
-                rawCategories = results.flatMap { it.second }
-                rawChannels = results.flatMap { it.third }
-                status = if (rawChannels.isEmpty()) "Tus listas no trajeron canales. Revisa Ajustes → Proveedores." else null
+                val caidos = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+                val ahora = porProveedor(list) { src ->
+                    val r = enVivo(src, guardado = false)
+                    if (r.canales.isNotEmpty() && r.categorias.isNotEmpty()) return@porProveedor r
+                    val g = enVivo(src, guardado = true)
+                    if (r.canales.isEmpty()) caidos += src.label
+                    EnVivo(r.cuenta, r.categorias.ifEmpty { g.categorias }, r.canales.ifEmpty { g.canales })
+                }
+                if (yo != vueltaVivo) return@launch
+                accounts = list.zip(ahora).associate { (s, r) -> s.id to r.cuenta }
+                // Sin cambios no se toca nada: la pantalla no salta mientras se está mirando
+                val canales = ahora.flatMap { it.canales }; val categorias = ahora.flatMap { it.categorias }
+                val (igualC, igualG) = withContext(Dispatchers.Default) { (canales == rawChannels) to (categorias == rawCategories) }
+                if (!igualG) rawCategories = categorias
+                if (!igualC) rawChannels = canales
+                status = when {
+                    canales.isEmpty() -> "Tus listas no trajeron canales. Revisa Ajustes → Proveedores."
+                    caidos.isNotEmpty() -> "${caidos.joinToString(" y ")} no responde. Se muestran los canales guardados."
+                    else -> null
+                }
+                fallasVivo = if (caidos.isEmpty()) 0 else fallasVivo + 1
+                if (caidos.isNotEmpty()) reintentarLista(yo)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 status = "No se pudo cargar la lista: ${e.message}"
             } finally {
-                loadingLive = false
+                if (yo == vueltaVivo) loadingLive = false
             }
+        }
+    }
+
+    /** El proveedor no respondió: se vuelve a probar solo, cada vez más espaciado. */
+    private fun reintentarLista(yo: Int) {
+        scope.launch {
+            kotlinx.coroutines.delay(listOf(60_000L, 180_000L, 600_000L).getOrElse(fallasVivo - 1) { 1_800_000L })
+            if (yo != vueltaVivo) return@launch
+            refreshLive()
+            if (movies.isEmpty() && series.isEmpty()) ensureVod()
         }
     }
 
@@ -266,29 +329,31 @@ class AppState {
 
     fun refreshVod() {
         val list = enabledSources.filter { it.type == SourceType.XTREAM }
-        if (list.isEmpty()) return
+        val yo = ++vueltaVod
+        if (list.isEmpty()) { loadingVod = false; return }
         loadingVod = true
         scope.launch {
             try {
-                val res = withContext(Dispatchers.IO) {
-                    list.map { src ->
-                        async {
-                            val c = Catalog(src)
-                            listOf(c.movieCategories(), c.movies(), c.seriesCategories(), c.series())
-                        }
-                    }.awaitAll()
+                if (movies.isEmpty() && series.isEmpty()) {
+                    val antes = porProveedor(list) { vod(it, guardado = true) }
+                    if (yo != vueltaVod) return@launch
+                    mostrarVod(antes)
                 }
-                @Suppress("UNCHECKED_CAST")
-                run {
-                    movieCategoriesRaw = res.flatMap { it[0] as List<Category> }
-                    movies = res.flatMap { it[1] as List<Movie> }
-                    seriesCategoriesRaw = res.flatMap { it[2] as List<Category> }
-                    series = res.flatMap { it[3] as List<Series> }
-                }
+                val ahora = porProveedor(list) { src -> vod(src, guardado = false).let { if (it.vacio) vod(src, guardado = true) else it } }
+                if (yo == vueltaVod) mostrarVod(ahora)
             } finally {
-                loadingVod = false
+                if (yo == vueltaVod) loadingVod = false
             }
         }
+    }
+
+    private suspend fun mostrarVod(res: List<Vod>) {
+        val p = res.flatMap { it.peliculas }; val s = res.flatMap { it.series }
+        val (igualP, igualS) = withContext(Dispatchers.Default) { (p == movies) to (s == series) }
+        movieCategoriesRaw = res.flatMap { it.catPeliculas }
+        seriesCategoriesRaw = res.flatMap { it.catSeries }
+        if (!igualP) movies = p
+        if (!igualS) series = s
     }
 
     /** Recarga todo: canales, películas, series y la guía. */

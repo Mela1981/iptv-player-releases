@@ -622,7 +622,7 @@ private fun AboutPage(state: AppState) {
                 }
                 Spacer(Modifier.width(12.dp))
                 msg?.let { Text(it, color = Brand.Muted) }
-                state.updateAvailable?.let { up -> TextButton(onClick = { Updates.openInBrowser(up.url) }) { Text("Descargar", color = Brand.Red) } }
+                state.updateAvailable?.let { up -> TextButton(onClick = { state.actualizar(up) }, enabled = Updates.progreso == null) { Text(if (Updates.falla == null && Updates.puedeSola(up)) "Actualizar ahora" else "Descargar", color = Brand.Red) } }
             }
         }
         Card {

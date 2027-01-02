@@ -67,8 +67,9 @@ data class AccountInfo(val expiresMillis: Long, val maxConnections: String)
 /**
  * Acceso a la lista del usuario (Xtream Codes o M3U).
  * Todas las funciones hacen red: llamarlas desde un hilo de IO.
+ * Con [guardado], las listas salen de la copia que quedó en el PC, sin usar internet.
  */
-class Catalog(private val src: SourceConfig) {
+class Catalog(private val src: SourceConfig, private val guardado: Boolean = false) {
 
     private val base: String = src.server.trim().trimEnd('/').let {
         if (it.startsWith("http://") || it.startsWith("https://")) it else "http://$it"
@@ -82,7 +83,14 @@ class Catalog(private val src: SourceConfig) {
     private fun cid(raw: String) = "$sid:$raw"
 
     private fun JSONArray.objects(): List<JSONObject> = (0 until length()).mapNotNull { optJSONObject(it) }
-    private fun arr(url: String): JSONArray = runCatching { JSONArray(Http.get(url)) }.getOrElse { JSONArray() }
+
+    /** Una lista del proveedor; cada vez que llega completa se guarda. Vacía si no respondió. */
+    private fun lista(action: String): JSONArray {
+        fun leer(t: String?) = t?.let { runCatching { JSONArray(it) }.getOrNull() } ?: JSONArray()
+        if (guardado) return leer(ListCache.leer(src, action))
+        val texto = runCatching { Http.get(api(action)) }.getOrNull()
+        return leer(texto).also { if (it.length() > 0) ListCache.guardar(src, action, texto!!) }
+    }
 
     val isXtream get() = src.type == SourceType.XTREAM
 
@@ -97,13 +105,13 @@ class Catalog(private val src: SourceConfig) {
     // ---------------- TV en vivo ----------------
 
     fun liveCategories(): List<Category> =
-        if (isXtream) arr(api("get_live_categories")).objects().map { Category(cid(it.optString("category_id")), it.optString("category_name"), sid) }
+        if (isXtream) lista("get_live_categories").objects().map { Category(cid(it.optString("category_id")), it.optString("category_name"), sid) }
         else m3u().map { it.categoryId }.distinct().map { Category(it, it.removePrefix("$sid:"), sid) }
 
     fun liveChannels(): List<Channel> {
         if (!isXtream) return m3u()
         val ext = Config.liveFormat
-        return arr(api("get_live_streams")).objects().mapIndexed { i, s ->
+        return lista("get_live_streams").objects().mapIndexed { i, s ->
             val id = s.optString("stream_id")
             Channel(
                 id = cid(id),
@@ -141,11 +149,11 @@ class Catalog(private val src: SourceConfig) {
 
     fun movieCategories(): List<Category> =
         if (!isXtream) emptyList()
-        else arr(api("get_vod_categories")).objects().map { Category(cid(it.optString("category_id")), it.optString("category_name"), sid) }
+        else lista("get_vod_categories").objects().map { Category(cid(it.optString("category_id")), it.optString("category_name"), sid) }
 
     fun movies(): List<Movie> {
         if (!isXtream) return emptyList()
-        return arr(api("get_vod_streams")).objects().map { m ->
+        return lista("get_vod_streams").objects().map { m ->
             val id = m.optString("stream_id")
             val ext = m.optString("container_extension").ifBlank { "mp4" }
             Movie(
@@ -180,11 +188,11 @@ class Catalog(private val src: SourceConfig) {
 
     fun seriesCategories(): List<Category> =
         if (!isXtream) emptyList()
-        else arr(api("get_series_categories")).objects().map { Category(cid(it.optString("category_id")), it.optString("category_name"), sid) }
+        else lista("get_series_categories").objects().map { Category(cid(it.optString("category_id")), it.optString("category_name"), sid) }
 
     fun series(): List<Series> {
         if (!isXtream) return emptyList()
-        return arr(api("get_series")).objects().map { s ->
+        return lista("get_series").objects().map { s ->
             Series(
                 id = cid(s.optString("series_id")),
                 rawId = s.optString("series_id"),
@@ -233,7 +241,8 @@ class Catalog(private val src: SourceConfig) {
 
     private fun m3u(): List<Channel> {
         m3uCache?.let { return it }
-        val text = Http.get(src.server)
+        val text = if (guardado) ListCache.leer(src, "m3u") ?: return emptyList()
+            else Http.get(src.server).also { if (it.contains("#EXTINF", ignoreCase = true)) ListCache.guardar(src, "m3u", it) }
         val out = mutableListOf<Channel>()
         var pendingName = ""
         var pendingLogo: String? = null
