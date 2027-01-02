@@ -66,7 +66,7 @@ def quitar():
 def abrir(): adb('shell', 'monkey', '-p', P, '-c', 'android.intent.category.LAUNCHER', '1'); time.sleep(14); quitar()
 for s in ('window_animation_scale', 'transition_animation_scale', 'animator_duration_scale'): adb('shell', 'settings', 'put', 'global', s, '1')
 adb('shell', 'settings', 'put', 'system', 'screen_off_timeout', '3600000'); adb('root'); time.sleep(3); adb('wait-for-device')
-adb('shell', 'setprop', 'persist.sys.locale', 'es-CL'); adb('shell', 'stop'); time.sleep(3); adb('shell', 'start'); time.sleep(40)
+adb('shell', 'setprop', 'qemu.hw.mainkeys', '1'); adb('shell', 'setprop', 'persist.sys.locale', 'es-CL'); adb('shell', 'stop'); time.sleep(3); adb('shell', 'start'); time.sleep(40)
 say(adb('install', '-g', 'app.apk').strip()); adb('reverse', 'tcp:8000', 'tcp:8000')
 adb('shell', 'settings', 'put', 'global', 'policy_control', 'immersive.full=*'); adb('shell', 'wm', 'size', '1920x1080'); adb('shell', 'wm', 'density', '320'); time.sleep(4)
 abrir(); tocar('control remoto'); time.sleep(3); t = textos()

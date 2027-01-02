@@ -1039,7 +1039,8 @@ fun PlayerScreen(
                         ) { toggleFavourite() },
                     )
 
-                    add(ChipSpec(Icons.Filled.Link, "Copiar link", false) {
+                    // En la TV no hay dónde pegarlo, y cada botón de más achica a los otros
+                    if (settings.appMode.value != AppSettings.AppMode.TV) add(ChipSpec(Icons.Filled.Link, "Copiar link", false) {
                         val link = lastUrl
                         if (link != null) {
                             val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager

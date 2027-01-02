@@ -1,5 +1,5 @@
 def centro(): adb('shell', 'input', 'tap', '960', '500'); time.sleep(1.2)
-tocar('TV en vivo'); time.sleep(6); k(DER, ABA, ABA); k(OK, t=6); centro(); foto('a0-barra', .3); tocar('Varios canales'); time.sleep(4); foto('a1-dos'); say(textos())
+tocar('TV en vivo'); time.sleep(6); k(DER, ABA, ABA); k(OK, t=11); k(OK, t=1); k(*[DER] * 8, t=.25); foto('a0-barra', .1); k(OK, t=5); foto('a1-dos'); say(textos())
 k(DER, t=1); k(OK, t=2); foto('a2-elegir', .2); k(ABA, ABA, ABA); k(OK, t=6); foto('a3-dos-canales'); say(textos())
 k(OK, t=1.5); foto('a4-opciones', .1); k(ABA, ABA, ABA, ABA); k(OK, t=3); foto('a5-cuatro', .1)
 k(ABA, t=1); k(OK, t=1.5); k(*[ABA] * 5); k(OK, t=5); k(IZQ, t=1); k(OK, t=1.5); k(*[ABA] * 7); k(OK, t=8); foto('a6-cuatro-canales'); say(textos())
@@ -11,6 +11,6 @@ k(ATRAS, t=2); tocar('Ajustes'); time.sleep(2); say(textos()); foto('c0', .1); t
 for _ in range(40):
     if 'velocidad del video' in textos(): break
     k(ABA, ABA, t=.25)
-foto('c1-ajuste', .2); tocar('velocidad del video'); foto('c2-ajuste-activo', .5); k(ATRAS, ATRAS, t=2)
+k(ABA, ABA); foto('c1-ajuste', .2); tocar('velocidad del video'); foto('c2-ajuste-activo', .5); k(ATRAS, ATRAS, t=2)
 tocar('TV en vivo'); time.sleep(5); k(DER, ABA, ABA); k(OK, t=9); foto('c3', .1)
 print(adb('logcat', '-d', '-s', 'MMPantalla:I')); ok('midió 25 cuadros', 'Video a 25.0' in adb('logcat', '-d', '-s', 'MMPantalla:I'))
