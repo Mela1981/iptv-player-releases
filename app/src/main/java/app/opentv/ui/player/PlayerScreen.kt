@@ -191,6 +191,7 @@ fun PlayerScreen(
         // The guide may have muted the shared player for a silent preview; full screen has sound.
         controller.player.volume = 1f
         val window = context.findActivity()?.window
+        VideoWindow.holders++
         window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         view.keepScreenOn = true
         // MM IPTV: pantalla completa de verdad en el celular — sin barra de estado ni de
@@ -200,8 +201,10 @@ fun PlayerScreen(
             androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         insets?.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
         onDispose {
-            insets?.show(androidx.core.view.WindowInsetsCompat.Type.systemBars())
-            window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            if (--VideoWindow.holders == 0) {
+                insets?.show(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+                window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            }
             view.keepScreenOn = false
             liveSession.detach(LivePlaybackSession.Surface.PLAYER)
             scope.cancel()

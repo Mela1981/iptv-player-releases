@@ -92,6 +92,8 @@ fun MultiviewScreen(channelId: Long, onOpenFull: (Long) -> Unit, onBack: () -> U
     var saved by rememberSaveable { mutableStateOf(longArrayOf(channelId, EMPTY, EMPTY, EMPTY)) }
     var tiles by rememberSaveable { mutableIntStateOf(2) }
     var sound by rememberSaveable { mutableIntStateOf(0) }
+    // Dónde está el control: en un recuadro vacío no cambia lo que suena
+    var at by rememberSaveable { mutableIntStateOf(0) }
     var menuFor by remember { mutableStateOf<Int?>(null) }
     var choosingFor by remember { mutableStateOf<Int?>(null) }
     var retries by remember { mutableStateOf(List(MAX_TILES) { 0 }) }
@@ -104,6 +106,7 @@ fun MultiviewScreen(channelId: Long, onOpenFull: (Long) -> Unit, onBack: () -> U
             val open = saved.filter { it != EMPTY }.take(count)
             saved = LongArray(MAX_TILES) { open.getOrElse(it) { EMPTY } }
             sound = 0
+            at = 0
         }
         tiles = count
     }
@@ -119,7 +122,7 @@ fun MultiviewScreen(channelId: Long, onOpenFull: (Long) -> Unit, onBack: () -> U
     LaunchedEffect(Unit) { delay(9_000); hint = false }
 
     val busy = menuFor != null || choosingFor != null
-    LaunchedEffect(busy, tiles) { if (!busy) { delay(60); runCatching { focus[sound.coerceAtMost(tiles - 1)].requestFocus() } } }
+    LaunchedEffect(busy, tiles) { if (!busy) { delay(60); runCatching { focus[at.coerceAtMost(tiles - 1)].requestFocus() } } }
     BackHandler { onBack() }
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
@@ -128,15 +131,15 @@ fun MultiviewScreen(channelId: Long, onOpenFull: (Long) -> Unit, onBack: () -> U
                 for (index in row * 2..row * 2 + 1) Box(
                     Modifier.weight(1f).fillMaxSize()
                         .focusRequester(focus[index])
-                        .onFocusChanged { if (it.isFocused && !busy) sound = index }
-                        .clickable(enabled = !busy) {
+                        .onFocusChanged { if (it.isFocused && !busy) { at = index; if (saved[index] != EMPTY) sound = index } }
+                        .clickable(interactionSource = null, indication = null, enabled = !busy) {
                             when {
-                                saved[index] == EMPTY -> choosingFor = index
-                                sound != index -> sound = index
+                                saved[index] == EMPTY -> { at = index; choosingFor = index }
+                                sound != index -> { at = index; sound = index }
                                 else -> menuFor = index
                             }
                         }
-                        .border(3.dp, if (sound == index) MaterialTheme.colorScheme.primary else Color.Transparent),
+                        .border(3.dp, if (at == index) MaterialTheme.colorScheme.primary else Color.Transparent),
                 ) {
                     val id = saved[index]
                     if (id == EMPTY) EmptyTile() else key(id, retries[index]) { Tile(id, hasSound = sound == index) }
@@ -163,14 +166,18 @@ fun MultiviewScreen(channelId: Long, onOpenFull: (Long) -> Unit, onBack: () -> U
                     add("Ver en pantalla completa" to { onOpenFull(saved[index]) })
                     add("Cambiar canal" to { menuFor = null; choosingFor = index })
                     add("Volver a cargar" to { retries = retries.mapIndexed { i, n -> if (i == index) n + 1 else n }; menuFor = null })
-                    if (open > 1) add("Quitar" to { put(index, EMPTY); menuFor = null })
+                    if (open > 1) add("Quitar" to {
+                        put(index, EMPTY)
+                        sound = (0 until tiles).first { it != index && saved[it] != EMPTY }
+                        menuFor = null
+                    })
                     add((if (tiles == 2) "Ver 4 canales" else "Ver 2 canales") to { layout(if (tiles == 2) 4 else 2); menuFor = null })
                 },
                 onClose = { menuFor = null },
             )
         }
         choosingFor?.let { index ->
-            Chooser(onPick = { put(index, it); sound = index; choosingFor = null }, onClose = { choosingFor = null })
+            Chooser(onPick = { put(index, it); at = index; sound = index; choosingFor = null }, onClose = { choosingFor = null })
         }
     }
 }
@@ -298,17 +305,26 @@ private fun Chooser(onPick: (Long) -> Unit, onClose: () -> Unit) {
     }
 }
 
+/**
+ * Pantallas de video abiertas. Al pasar de una a otra, la nueva entra antes de que la anterior se
+ * desarme; sin contarlas, la que se va devolvía las barras y el apagado de pantalla a la que llega.
+ */
+internal object VideoWindow { var holders = 0 }
+
 @Composable
 private fun KeepAwakeFullScreen() {
     val view = LocalView.current
     val window = LocalContext.current.findActivity()?.window
     DisposableEffect(window) {
         val bars = window?.let { WindowCompat.getInsetsController(it, view) }
+        VideoWindow.holders++
         window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         bars?.hide(WindowInsetsCompat.Type.systemBars())
         onDispose {
-            window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-            bars?.show(WindowInsetsCompat.Type.systemBars())
+            if (--VideoWindow.holders == 0) {
+                window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                bars?.show(WindowInsetsCompat.Type.systemBars())
+            }
         }
     }
 }

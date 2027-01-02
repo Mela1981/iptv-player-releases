@@ -34,6 +34,7 @@ fun LandscapeOnPhones() {
     val activity = LocalContext.current.findActivity() ?: return
     val isPhone = LocalConfiguration.current.smallestScreenWidthDp < COMPACT_WIDTH_DP
     DisposableEffect(activity, isPhone) {
+        sideways++
         if (isPhone) {
             // El giro del sistema hace rotar la imagen entera; con esto solo se funde
             activity.window.attributes = activity.window.attributes.apply {
@@ -42,7 +43,11 @@ fun LandscapeOnPhones() {
             activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         }
         onDispose {
-            if (isPhone) activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_FULL_USER
+            // De un video a otro no se suelta: el nuevo ya pidió quedar de lado
+            if (--sideways == 0 && isPhone) activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_FULL_USER
         }
     }
 }
+
+/** Pantallas que piden el celular de lado en este momento. */
+private var sideways = 0
