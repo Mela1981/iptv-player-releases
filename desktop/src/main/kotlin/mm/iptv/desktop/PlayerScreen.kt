@@ -186,7 +186,7 @@ fun PlayerScreen(state: AppState, req: PlayRequest) {
         runCatching { applyAspect(player, aspect, component.videoSurfaceComponent()) }
     }
 
-    fun togglePause() { if (failure != null) abrir(current) else if (player.status().isPlaying) player.controls().setPause(true) else player.controls().play() }
+    fun togglePause() { if (failure != null) abrir(current) else if (aviso != null) start(current) else if (player.status().isPlaying) player.controls().setPause(true) else player.controls().play() }
 
     fun handle(k: PlayerKey) {
         interaction++
@@ -256,8 +256,10 @@ fun PlayerScreen(state: AppState, req: PlayRequest) {
         onDispose {
             PlayerKeys.handler = null
             current.resumeId?.let { id ->
-                val t = player.status().time(); val len = player.status().length()
-                Config.saveResume(id, if (len > 0 && t > len - 60_000) 0 else t)
+                // Si se salió en medio de un corte, el reproductor ya no sabe por dónde iba: se conserva lo último guardado
+                val t = player.status().time().takeIf { it > 0 } ?: timeMs
+                val len = player.status().length().takeIf { it > 0 } ?: lengthMs
+                if (t > 0) Config.saveResume(id, if (len > 0 && t > len - 60_000) 0 else t)
             }
             Config.volume = volume
             runCatching { player.controls().stop() }
@@ -322,7 +324,7 @@ fun PlayerScreen(state: AppState, req: PlayRequest) {
                 )
             }
         }
-        if (controlsVisible || !state.fullscreen) {
+        if (controlsVisible || !state.fullscreen || aviso != null || failure != null) {
             ControlsBar(
                 state = state,
                 req = current,

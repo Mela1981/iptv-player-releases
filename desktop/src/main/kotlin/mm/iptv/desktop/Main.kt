@@ -35,6 +35,8 @@ fun main() {
     // Menús y diálogos en ventanas propias: así se ven encima del video de VLC.
     System.setProperty("compose.layers.type", "WINDOW")
     Licencia.evaluar()
+    // Estos estados tienen que existir antes de dibujar: si nacen en otro hilo a mitad de camino, la app se cae al abrir
+    Updates.progreso; completadas.size
     application {
         val state = remember { AppState() }
         val windowState = rememberWindowState(placement = WindowPlacement.Maximized, size = DpSize(1366.dp, 768.dp))

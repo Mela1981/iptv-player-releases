@@ -12,9 +12,25 @@ subprocess.run('ffmpeg -loglevel error -y -i video.mp4 -c copy -f mpegts video.t
 # Proveedor que se puede caer, cortar o quedar pegado a pedido, y que manda los canales a velocidad real
 import re
 class E: caido = False; cortar = False; pegado = False
+class Lento:
+    # Entrega la película a velocidad real, para poder cortarla a la mitad
+    def __init__(s, w): s.w = w; s.r = os.path.getsize('video.mp4') / 120; s.t0 = time.time(); s.e = 0
+    def write(s, b):
+        for i in range(0, len(b), 4096):
+            while s.e > s.r * (time.time() - s.t0 + 6): time.sleep(.05)
+            if E.cortar: raise OSError('cortada')
+            s.w.write(b[i:i + 4096]); s.w.flush(); s.e += 4096
+        return len(b)
+    def __getattr__(s, n): return getattr(s.w, n)
 class H(servidor.H):
     def do_GET(s):
         if E.caido: s.send_error(503); return
+        if '/movie/' in s.path:
+            if E.cortar: s.send_error(503); return
+            s.wfile = Lento(s.wfile)
+            try: super().do_GET()
+            except OSError: s.close_connection = True
+            return
         if '/live/' not in s.path: return super().do_GET()
         d = open('video.ts', 'rb').read(); r = len(d) / 120; t0 = time.time(); e = 0
         try:
