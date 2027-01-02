@@ -80,7 +80,7 @@ class FixReportTest {
         )
         assertThat(report.outcome).isEqualTo(FixReport.Outcome.IMPROVED)
         assertThat(report.severity).isEqualTo(Severity.GOOD)
-        assertThat(report.sentence()).startsWith("Fixed: Sports and News will now open on a steadier copy.")
+        assertThat(report.sentence()).startsWith("Listo: Sports y News ahora se abren en una copia más estable.")
     }
 
     @Test
@@ -95,7 +95,7 @@ class FixReportTest {
     fun `nothing to fix says so`() {
         val report = FixReport(atMillis = 0, online = true, internetBps = fast, providers = 1, channels = 4, copies = 12)
         assertThat(report.outcome).isEqualTo(FixReport.Outcome.ALL_GOOD)
-        assertThat(report.sentence()).startsWith("Nothing needed fixing")
+        assertThat(report.sentence()).startsWith("No había nada que arreglar")
         assertThat(FixReport(0, true, fast, providers = 1).outcome).isEqualTo(FixReport.Outcome.NOTHING_WATCHED)
     }
 
@@ -106,7 +106,7 @@ class FixReportTest {
         assertThat(reports[0].letter).isEqualTo('A')
         assertThat(reports[0].trend).isNull()
         assertThat(reports[1].letter).isNull()
-        assertThat(ReportCard.headline(reports)).isEqualTo("Acme played well this week.")
+        assertThat(ReportCard.headline(reports)).isEqualTo("Acme anduvo bien esta semana.")
     }
 
     @Test
@@ -118,7 +118,7 @@ class FixReportTest {
         val report = ReportCard.of(sessions, mapOf(1L to "Acme"), now).single()
         assertThat(report.previous.sessions).isEqualTo(1)
         assertThat(report.trend).isEqualTo(ProviderReport.Trend.WORSE)
-        assertThat(ReportCard.headline(listOf(report))).isEqualTo("Acme played worse this week than last.")
+        assertThat(ReportCard.headline(listOf(report))).isEqualTo("Acme anduvo peor que la semana pasada.")
     }
 
     @Test
