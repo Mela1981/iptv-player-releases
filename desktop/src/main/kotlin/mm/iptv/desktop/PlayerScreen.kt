@@ -220,7 +220,7 @@ fun PlayerScreen(state: AppState, req: PlayRequest) {
             override fun paused(mediaPlayer: MediaPlayer) = ui { isPlaying = false }
             override fun stopped(mediaPlayer: MediaPlayer) = ui { isPlaying = false }
             override fun buffering(mediaPlayer: MediaPlayer, newCache: Float) = ui { buffering = newCache < 100f }
-            override fun timeChanged(mediaPlayer: MediaPlayer, newTime: Long) = ui { timeMs = newTime; avances++; ultimoAvance = System.currentTimeMillis() }
+            override fun timeChanged(mediaPlayer: MediaPlayer, newTime: Long) = ui { timeMs = newTime; buffering = false; avances++; ultimoAvance = System.currentTimeMillis() }
             override fun lengthChanged(mediaPlayer: MediaPlayer, newLength: Long) = ui { lengthMs = newLength }
             override fun finished(mediaPlayer: MediaPlayer) = ui {
                 isPlaying = false
