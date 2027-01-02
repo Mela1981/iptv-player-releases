@@ -181,7 +181,7 @@ class NetworkProbe(private val context: Context, baseClient: OkHttpClient) {
                     ttfbMillis = t.ttfbMillis,
                 )
                 if (!response.isSuccessful) {
-                    return@withContext timed.copy(error = "The server answered HTTP ${response.code}")
+                    return@withContext timed.copy(error = "El servidor respondió HTTP ${response.code}")
                 }
                 val body = response.body ?: return@withContext timed.copy(error = "Empty response")
                 val isPlaylist = body.contentType()?.subtype?.contains("mpegurl", ignoreCase = true) == true ||
@@ -194,7 +194,7 @@ class NetworkProbe(private val context: Context, baseClient: OkHttpClient) {
                 } else {
                     val meter = RateMeter(STREAM_BUDGET_MILLIS, warmupMillis = 0)
                     meter.drain(response, STREAM_MAX_BYTES)
-                    if (meter.totalBytes == 0L) timed.copy(error = "Connected, but the server sent no video")
+                    if (meter.totalBytes == 0L) timed.copy(error = "Conectó, pero el servidor no mandó video")
                     else timed.copy(ok = true, throughputBps = meter.bitsPerSecond, bytes = meter.totalBytes)
                 }
             }
@@ -210,11 +210,11 @@ class NetworkProbe(private val context: Context, baseClient: OkHttpClient) {
         if (playlist.variants.isNotEmpty()) {
             // A master playlist: follow the heaviest rendition, the one the player will reach for.
             val variant = playlist.variants.maxByOrNull { it.bandwidth } ?: playlist.variants.first()
-            url = url.resolve(variant.uri) ?: return base.copy(error = "Unreadable playlist")
+            url = url.resolve(variant.uri) ?: return base.copy(error = "Lista ilegible")
             playlist = call(Timings(), url.toString(), userAgent).use { HlsPlaylist.parse(it.body?.string().orEmpty()) }
         }
         val segments = playlist.segments.takeLast(HLS_SEGMENTS)
-        if (segments.isEmpty()) return base.copy(error = "The playlist lists no video segments")
+        if (segments.isEmpty()) return base.copy(error = "La lista no trae partes de video")
 
         var bytes = 0L
         var nanos = 0L
@@ -223,7 +223,7 @@ class NetworkProbe(private val context: Context, baseClient: OkHttpClient) {
             val segmentUrl = url.resolve(segment.uri) ?: continue
             val start = System.nanoTime()
             val got = call(Timings(), segmentUrl.toString(), userAgent).use { r ->
-                if (!r.isSuccessful) throw IOException("Segment request answered HTTP ${r.code}")
+                if (!r.isSuccessful) throw IOException("Una parte del video respondió HTTP ${r.code}")
                 r.body?.source()?.let { source ->
                     var n = 0L
                     val sink = okio.Buffer()
@@ -241,7 +241,7 @@ class NetworkProbe(private val context: Context, baseClient: OkHttpClient) {
             mediaSeconds += segment.durationSeconds
             if (nanos > STREAM_BUDGET_MILLIS * 1_000_000) break
         }
-        if (bytes == 0L || nanos == 0L) return base.copy(error = "Segments downloaded empty")
+        if (bytes == 0L || nanos == 0L) return base.copy(error = "Las partes del video llegaron vacías")
         return base.copy(
             ok = true, bytes = bytes,
             throughputBps = (bytes * 8 * 1_000_000_000.0 / nanos).toLong(),
@@ -282,7 +282,7 @@ class NetworkProbe(private val context: Context, baseClient: OkHttpClient) {
             }
 
         fun drain(response: Response, maxBytes: Long = Long.MAX_VALUE) {
-            if (!response.isSuccessful) throw IOException("The server answered HTTP ${response.code}")
+            if (!response.isSuccessful) throw IOException("El servidor respondió HTTP ${response.code}")
             val source = response.body?.source() ?: return
             val sink = okio.Buffer()
             while (!done) {
@@ -368,16 +368,16 @@ class NetworkProbe(private val context: Context, baseClient: OkHttpClient) {
         }
 
         private fun describeRoot(e: Throwable): String = when (e) {
-            is java.net.UnknownHostException -> "The server's address could not be found (DNS)"
-            is java.net.SocketTimeoutException, is java.io.InterruptedIOException -> "The server took too long to answer"
-            is java.net.ConnectException -> "The server refused the connection"
-            is javax.net.ssl.SSLException -> "A secure connection could not be set up"
+            is java.net.UnknownHostException -> "No se encontró la dirección del servidor (DNS)"
+            is java.net.SocketTimeoutException, is java.io.InterruptedIOException -> "El servidor tardó demasiado en responder"
+            is java.net.ConnectException -> "El servidor rechazó la conexión"
+            is javax.net.ssl.SSLException -> "No se pudo crear una conexión segura"
             // OkHttp's wording for a 407 it has no proxy to answer. Panels send it when they turn a
             // request away, most often because the account's connection limit is already in use.
             is java.net.ProtocolException -> if (e.message.orEmpty().contains("407")) {
-                "The provider's server refused the stream (HTTP 407) — usually its connection limit"
+                "El servidor del proveedor rechazó la señal (HTTP 407). Suele ser el límite de conexiones"
             } else {
-                "The server sent a reply that makes no sense (${e.message?.take(60).orEmpty()})"
+                "El servidor mandó una respuesta que no se entiende (${e.message?.take(60).orEmpty()})"
             }
             else -> e.message?.take(120) ?: e.javaClass.simpleName
         }

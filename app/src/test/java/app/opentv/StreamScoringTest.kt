@@ -136,7 +136,7 @@ class StreamScoringTest {
     @Test
     fun `verdict reports streams arriving with pieces missing`() {
         val findings = DiagnosticsVerdict.findings(listOf(session(watchedMinutes = 30, gaps = 9)), emptyList(), mapOf(1L to "P"))
-        assertThat(findings.map { it.title }).contains("Streams are arriving with pieces missing")
+        assertThat(findings.map { it.title }).contains("La señal llega con partes perdidas")
     }
 
     @Test

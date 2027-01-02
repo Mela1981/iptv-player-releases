@@ -387,7 +387,7 @@ class StreamHealthRecorder(
                 // it back without a re-tune.
                 s.fatalErrors++
                 s.failed = true
-                s.lastError = "The server ended the stream"
+                s.lastError = "El servidor cortó la señal"
             }
             else -> Unit
         }

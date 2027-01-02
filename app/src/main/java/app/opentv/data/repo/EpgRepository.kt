@@ -313,7 +313,7 @@ class EpgRepository(
                 is FeedResult.Failed -> return result
             }
         }
-        return empty ?: FeedResult.Failed("Download failed.")
+        return empty ?: FeedResult.Failed("No se pudo bajar la guía.")
     }
 
     /**
@@ -381,7 +381,7 @@ class EpgRepository(
                 }
 
                 if (written == 0 && stats.programmeCount == 0) {
-                    return FeedResult.Empty("Downloaded, but contained no programmes.")
+                    return FeedResult.Empty("Se bajó, pero no trae programas.")
                 }
                 return FeedResult.Success(written, stats.channelCount)
             }
@@ -390,7 +390,7 @@ class EpgRepository(
         } catch (e: Exception) {
             // Deliberately no cleanup. Whatever was written is newer than what was there,
             // and what was there is still there.
-            return FeedResult.Failed(e.message ?: "Download failed.")
+            return FeedResult.Failed(e.message ?: "No se pudo bajar la guía.")
         }
     }
 
@@ -406,7 +406,7 @@ class EpgRepository(
         val raw: InputStream = when {
             feed.providerSourceId != null -> {
                 val source: Source = sourceDao.byId(feed.providerSourceId)
-                    ?: throw IllegalStateException("Provider for this guide no longer exists.")
+                    ?: throw IllegalStateException("La lista de esta guía ya no existe.")
                 // The panel is asked for exactly as much guide as the app is going to keep:
                 // asking for more would only be thrown away by the next prune.
                 api.openEpgStream(
@@ -424,7 +424,7 @@ class EpgRepository(
                 response.body?.byteStream()
                     ?: throw IllegalStateException("The server returned an empty guide.")
             }
-            else -> throw IllegalStateException("Feed has no URL and no provider.")
+            else -> throw IllegalStateException("La guía no tiene enlace ni lista.")
         }
 
         val buffered = BufferedInputStream(raw, 8 * 1024)

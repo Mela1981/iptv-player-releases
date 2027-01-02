@@ -60,7 +60,7 @@ class SubtitleUploadServer(
         if (running) return
         val host = lanAddress()
         if (host == null) {
-            _state.value = State.Failed("No local network interface found.")
+            _state.value = State.Failed("Este equipo no está conectado a una red.")
             return
         }
 
@@ -71,7 +71,7 @@ class SubtitleUploadServer(
             ServerSocket(0)
         } catch (e: Exception) {
             Log.w(TAG, "Could not open subtitle upload socket", e)
-            _state.value = State.Failed("Could not start local subtitle upload server.")
+            _state.value = State.Failed("No se pudo preparar la recepción de subtítulos.")
             return
         }
 
@@ -102,7 +102,7 @@ class SubtitleUploadServer(
             delay(TimeUnit.MINUTES.toMillis(SESSION_TIMEOUT_MINUTES))
             if (running && _state.value is State.Listening) {
                 stop()
-                _state.value = State.Failed("Upload session timed out.")
+                _state.value = State.Failed("Se acabó el tiempo para enviar el subtítulo.")
             }
         }
     }
@@ -152,14 +152,14 @@ class SubtitleUploadServer(
                         PairingHttp.httpResponse(
                             "400 Bad Request",
                             "text/plain",
-                            "Subtitle file is empty or too large (max 5 MB).",
+                            "El archivo está vacío o es muy grande (máximo 5 MB).",
                         ),
                     )
                     return
                 }
                 val bytes = readExactBytes(input, rawLength)
                 if (bytes == null) {
-                    output.write(PairingHttp.httpResponse("400 Bad Request", "text/plain", "Incomplete upload."))
+                    output.write(PairingHttp.httpResponse("400 Bad Request", "text/plain", "El archivo llegó incompleto."))
                     return
                 }
                 val rawName = query["name"]?.takeIf { it.isNotBlank() } ?: "subtitle.srt"
@@ -170,7 +170,7 @@ class SubtitleUploadServer(
                         PairingHttp.httpResponse(
                             "415 Unsupported Media Type",
                             "text/plain",
-                            "Unsupported subtitle format. Choose SRT, VTT, SSA, ASS, or TTML.",
+                            "Ese formato no sirve. Elige SRT, VTT, SSA, ASS o TTML.",
                         ),
                     )
                     return
@@ -268,7 +268,7 @@ class SubtitleUploadServer(
             <head>
               <meta charset="utf-8">
               <meta name="viewport" content="width=device-width,initial-scale=1">
-              <title>OpenTV — Upload Subtitle</title>
+              <title>MM IPTV: enviar subtítulo</title>
               <style>
                 body { font-family: system-ui, sans-serif; background: #10141c; color: #f1f5f9;
                        max-width: 460px; margin: 40px auto; padding: 0 20px; }
@@ -277,16 +277,16 @@ class SubtitleUploadServer(
                 p { color: #94a3b8; font-size: 0.95rem; line-height: 1.4; }
                 input[type=file] { width: 100%; margin: 16px 0; color: #cbd5e1; }
                 button { width: 100%; padding: 12px; border: 0; border-radius: 10px;
-                         background: #3b82f6; color: #fff; font-size: 1rem; font-weight: 600; }
+                         background: #e50914; color: #fff; font-size: 1rem; font-weight: 600; }
                 #status { margin-top: 14px; font-size: 0.95rem; }
               </style>
             </head>
             <body>
               <div class="card">
-                <h1>Send subtitle to TV</h1>
-                <p>Choose an SRT, VTT, SSA, ASS or TTML subtitle file on this device.</p>
+                <h1>Enviar subtítulo a la TV</h1>
+                <p>Elige en este equipo un archivo de subtítulos SRT, VTT, SSA, ASS o TTML.</p>
                 <input id="file" type="file" accept=".srt,.vtt,.ass,.ssa,.ttml,.xml,text/*">
-                <button id="send" type="button">Upload subtitle</button>
+                <button id="send" type="button">Enviar subtítulo</button>
                 <div id="status"></div>
               </div>
               <script>
@@ -295,20 +295,20 @@ class SubtitleUploadServer(
                 const status = document.getElementById('status');
                 btn.onclick = async () => {
                   const f = input.files[0];
-                  if (!f) { status.textContent = 'Please choose a subtitle file first.'; return; }
+                  if (!f) { status.textContent = 'Primero elige un archivo de subtítulos.'; return; }
                   btn.disabled = true;
-                  status.textContent = 'Uploading…';
+                  status.textContent = 'Enviando…';
                   try {
                     const url = '/upload?t=' + encodeURIComponent('$token') + '&name=' + encodeURIComponent(f.name);
                     const res = await fetch(url, { method: 'POST', body: f });
                     if (res.ok) {
-                      status.textContent = 'Sent to your TV!';
+                      status.textContent = 'Listo, ya está en tu TV.';
                     } else {
                       status.textContent = await res.text();
                       btn.disabled = false;
                     }
                   } catch (e) {
-                    status.textContent = 'Upload failed: ' + e.message;
+                    status.textContent = 'No se pudo enviar: ' + e.message;
                     btn.disabled = false;
                   }
                 };

@@ -21,15 +21,15 @@ object ManagerPage {
 
     fun page(token: String): String = """
         <!DOCTYPE html>
-        <html lang="en">
+        <html lang="es">
         <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
         <meta name="robots" content="noindex, nofollow">
-        <title>OpenTV — manage channels</title>
+        <title>MM IPTV: administrar canales</title>
         <style>
           :root { --bg:#07080c; --surface:#12141d; --surface2:#181b26; --line:#2a2f3d;
-                  --text:#e8eaf0; --muted:#a8aec0; --accent:#7c93ff; --accent2:#3a447a;
+                  --text:#e8eaf0; --muted:#a8aec0; --accent:#e50914; --accent2:#a80710;
                   --gold:#ffd166; --err:#ff6b6b; --ok:#6ee7a0; }
           * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
           body { margin:0; background:var(--bg); color:var(--text);
@@ -117,75 +117,75 @@ object ManagerPage {
         <body>
           <div class="wrap">
             <header>
-              <h1>OpenTV — manage channels</h1>
-              <p class="hint">Changes apply to your TV the moment you make them.</p>
+              <h1>MM IPTV: administrar canales</h1>
+              <p class="hint">Los cambios se ven en tu TV en el momento.</p>
             </header>
 
             <details class="rec" id="provCard">
-              <summary>Add a provider</summary>
+              <summary>Agregar un proveedor</summary>
               <div class="body">
-                <p class="hint">Add an Xtream, M3U or Stalker portal from here — a real keyboard beats the TV remote. Your login stays on the TV.</p>
-                <label class="field"><span>Type</span>
+                <p class="hint">Agrega tu lista desde aquí, con el teclado del celular o del PC. Tus datos quedan solo en la TV.</p>
+                <label class="field"><span>Tipo</span>
                   <select id="provKind">
-                    <option value="xtream">Xtream Codes login</option>
-                    <option value="m3u">M3U playlist URL</option>
-                    <option value="stalker">Stalker portal</option>
+                    <option value="xtream">Xtream Codes (usuario y contraseña)</option>
+                    <option value="m3u">Enlace M3U</option>
+                    <option value="stalker">Portal Stalker</option>
                   </select></label>
-                <label class="field"><span>Name (optional)</span>
-                  <input id="provName" placeholder="My provider" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
-                <label class="field"><span id="provUrlLabel">Server address</span>
+                <label class="field"><span>Nombre (opcional)</span>
+                  <input id="provName" placeholder="Mi lista" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+                <label class="field"><span id="provUrlLabel">Servidor</span>
                   <input id="provUrl" placeholder="http://example.com:8080" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
-                <label class="field" id="provUserField"><span>Username</span>
+                <label class="field" id="provUserField"><span>Usuario</span>
                   <input id="provUser" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
-                <label class="field" id="provPassField"><span>Password</span>
+                <label class="field" id="provPassField"><span>Contraseña</span>
                   <input id="provPass" type="password" autocomplete="off"></label>
-                <label class="field" id="provMacField"><span>MAC address</span>
+                <label class="field" id="provMacField"><span>Dirección MAC</span>
                   <input id="provMac" placeholder="00:1A:79:xx:xx:xx" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
-                <button class="save" id="provSave">Add &amp; load channels</button>
-                <button class="save" id="provTest" style="background:var(--surface2);border-color:var(--line);margin-left:8px;">Test</button>
+                <button class="save" id="provSave">Agregar y cargar canales</button>
+                <button class="save" id="provTest" style="background:var(--surface2);border-color:var(--line);margin-left:8px;">Probar</button>
               </div>
             </details>
 
             <details class="rec" id="recCard">
-              <summary>Recording to NAS (SMB)</summary>
+              <summary>Grabar en un disco de red (NAS, SMB)</summary>
               <div class="body">
-                <p class="hint">Point recordings at a network drive. Saved straight to your TV — the password stays on the TV.</p>
-                <label class="field"><span>Server (IP address)</span>
+                <p class="hint">Guarda las grabaciones en un disco de tu red. La contraseña queda solo en la TV.</p>
+                <label class="field"><span>Servidor (dirección IP)</span>
                   <input id="recHost" placeholder="192.168.0.214" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
-                <label class="field"><span>Share</span>
-                  <input id="recShare" placeholder="OpenTV" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
-                <label class="field"><span>Folder (optional)</span>
-                  <input id="recFolder" placeholder="(leave blank)" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
-                <label class="field"><span>Username</span>
-                  <input id="recUser" placeholder="record" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
-                <label class="field"><span>Password</span>
+                <label class="field"><span>Carpeta compartida</span>
+                  <input id="recShare" placeholder="Grabaciones" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+                <label class="field"><span>Subcarpeta (opcional)</span>
+                  <input id="recFolder" placeholder="(déjala en blanco)" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+                <label class="field"><span>Usuario</span>
+                  <input id="recUser" placeholder="usuario" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+                <label class="field"><span>Contraseña</span>
                   <input id="recPass" type="password" autocomplete="off"></label>
-                <button class="save" id="recSave">Save &amp; use NAS</button>
-                <button class="save" id="recTest" style="background:var(--surface2);border-color:var(--line);margin-left:8px;">Test connection</button>
+                <button class="save" id="recSave">Guardar y usar</button>
+                <button class="save" id="recTest" style="background:var(--surface2);border-color:var(--line);margin-left:8px;">Probar conexión</button>
               </div>
             </details>
 
             <section id="catView">
               <div id="srcBar" class="chips" hidden></div>
-              <input id="catSearch" class="search" type="text" placeholder="Filter categories…"
+              <input id="catSearch" class="search" type="text" placeholder="Buscar categoría…"
                      autocapitalize="off" autocorrect="off" spellcheck="false">
-              <p class="hint">Tap the eye on a category to switch it off — it won't load on the TV at all.</p>
+              <p class="hint">Toca el ojo de una categoría para apagarla: deja de cargarse en la TV.</p>
               <div id="catList" class="list"></div>
               <div id="catEmpty" class="empty" hidden></div>
             </section>
 
             <section id="chanView" hidden>
-              <div id="back" class="back">&#8249;&nbsp;Categories</div>
+              <div id="back" class="back">&#8249;&nbsp;Categorías</div>
               <h2 id="chanHead" class="chanhead"></h2>
               <div id="catToggle" class="cattoggle"><span class="txt" id="catToggleTxt"></span><div class="btn eye" id="catToggleBtn"></div></div>
-              <p class="hint" id="chanHint">Tap a name to rename. Star to favourite, eye to hide, arrows to reorder.</p>
+              <p class="hint" id="chanHint">Toca un nombre para cambiarlo. Estrella: favorito. Ojo: ocultar. Flechas: cambiar el orden.</p>
               <div id="chanList" class="list"></div>
               <div id="chanEmpty" class="empty" hidden></div>
             </section>
 
             <p class="privacy">
-              This page is served by your television, over your own network — there is no OpenTV
-              account and no OpenTV server. Nothing you change here leaves your home.
+              Esta página la entrega tu propia TV, dentro de tu red. Nada de lo que cambies aquí
+              sale de tu casa.
             </p>
           </div>
 
@@ -224,7 +224,7 @@ object ManagerPage {
             if (!r.ok) throw new Error('HTTP ' + r.status);
             return r.json();
           }
-          var UNREACH = "Couldn't reach the TV — still on the same wifi?";
+          var UNREACH = "No se pudo llegar a la TV. ¿Sigues en el mismo wifi?";
 
           // ---- Categories --------------------------------------------------------------------
           async function loadMeta(){
@@ -250,7 +250,7 @@ object ManagerPage {
               c.onclick = function(){ currentSource = id; renderSources(); renderCategories(); };
               bar.appendChild(c);
             };
-            mk('All sources', null);
+            mk('Todas las listas', null);
             meta.sources.forEach(function(s){ mk(s.name, s.id); });
           }
 
@@ -266,7 +266,7 @@ object ManagerPage {
             var empty = el('catEmpty');
             if (cats.length === 0) {
               empty.hidden = false;
-              empty.textContent = (meta.categories && meta.categories.length) ? 'No categories match that.' : 'No channels yet — add a provider above to get started.';
+              empty.textContent = (meta.categories && meta.categories.length) ? 'Ninguna categoría coincide.' : 'Aún no hay canales. Agrega un proveedor más arriba.';
               return;
             }
             empty.hidden = true;
@@ -280,7 +280,7 @@ object ManagerPage {
                 row.className = 'cat' + (c.hidden ? ' off' : '');
                 eye.className = 'btn eye' + (c.hidden ? '' : ' on');
                 eye.innerHTML = c.hidden ? '&#128584;' : '&#128065;';
-                eye.title = c.hidden ? 'Category off — tap to show on the TV' : 'Showing — tap to switch the whole category off';
+                eye.title = c.hidden ? 'Categoría apagada: toca para mostrarla en la TV' : 'Visible: toca para apagar toda la categoría';
               }
               paint();
               eye.onclick = function(e){ e.stopPropagation(); setCategoryHidden(c, !c.hidden, paint); };
@@ -295,7 +295,7 @@ object ManagerPage {
               .then(function(){
                 c.hidden = target;
                 if (done) done();
-                setStatus(target ? 'Category switched off on the TV' : 'Category showing on the TV', 'ok');
+                setStatus(target ? 'Categoría apagada en la TV' : 'Categoría visible en la TV', 'ok');
               })
               .catch(function(){ setStatus(UNREACH, 'err'); });
           }
@@ -304,8 +304,8 @@ object ManagerPage {
             if (!currentCat) return;
             var off = !!currentCat.hidden;
             el('catToggleTxt').textContent = off
-              ? 'This whole category is switched off — not loaded on the TV.'
-              : 'Showing on the TV. Tap to switch the whole category off.';
+              ? 'Toda esta categoría está apagada: no se carga en la TV.'
+              : 'Visible en la TV. Toca para apagar toda la categoría.';
             var b = el('catToggleBtn');
             b.className = 'btn eye' + (off ? '' : ' on');
             b.innerHTML = off ? '&#128584;' : '&#128065;';
@@ -344,7 +344,7 @@ object ManagerPage {
             var listEl = el('chanList');
             listEl.innerHTML = '';
             var empty = el('chanEmpty');
-            if (!channels.length) { empty.hidden = false; empty.textContent = 'No channels in this category.'; return; }
+            if (!channels.length) { empty.hidden = false; empty.textContent = 'No hay canales en esta categoría.'; return; }
             empty.hidden = true;
             channels.forEach(function(c, i){ listEl.appendChild(buildRow(c, i)); });
           }
@@ -366,11 +366,11 @@ object ManagerPage {
             function refreshSub(){
               sub.innerHTML = '';
               if (c.number !== null && c.number !== undefined) {
-                sub.appendChild(document.createTextNode('No. ' + c.number));
+                sub.appendChild(document.createTextNode('N.º ' + c.number));
               }
               if (c.hidden) {
                 if (sub.childNodes.length) sub.appendChild(document.createTextNode('  ·  '));
-                var b = document.createElement('span'); b.className = 'badge'; b.textContent = 'Hidden';
+                var b = document.createElement('span'); b.className = 'badge'; b.textContent = 'Oculto';
                 sub.appendChild(b);
               }
               if (!sub.childNodes.length) sub.textContent = c.original !== c.name ? c.original : ' ';
@@ -382,18 +382,18 @@ object ManagerPage {
             var star = document.createElement('div');
             star.className = 'btn star' + (c.favourite ? ' on' : '');
             star.innerHTML = c.favourite ? '&#9733;' : '&#9734;';
-            star.title = 'Favourite';
+            star.title = 'Favorito';
             star.onclick = function(){
               var target = !c.favourite;
               post('/channel', { id: c.id, favourite: target })
-                .then(function(){ c.favourite = target; star.className = 'btn star' + (target ? ' on' : ''); star.innerHTML = target ? '&#9733;' : '&#9734;'; setStatus(target ? 'Favourited' : 'Unfavourited', 'ok'); })
+                .then(function(){ c.favourite = target; star.className = 'btn star' + (target ? ' on' : ''); star.innerHTML = target ? '&#9733;' : '&#9734;'; setStatus(target ? 'Agregado a favoritos' : 'Quitado de favoritos', 'ok'); })
                 .catch(function(){ setStatus(UNREACH, 'err'); });
             };
 
             var eye = document.createElement('div');
             eye.className = 'btn eye' + (c.hidden ? '' : ' on');
             eye.innerHTML = c.hidden ? '&#128584;' : '&#128065;';
-            eye.title = c.hidden ? 'Hidden — tap to show' : 'Showing — tap to hide';
+            eye.title = c.hidden ? 'Oculto: toca para mostrarlo' : 'Visible: toca para ocultarlo';
             eye.onclick = function(){
               var target = !c.hidden;
               post('/channel', { id: c.id, hidden: target })
@@ -402,20 +402,20 @@ object ManagerPage {
                   row.className = 'row' + (target ? ' hidden' : '');
                   eye.className = 'btn eye' + (target ? '' : ' on');
                   eye.innerHTML = target ? '&#128584;' : '&#128065;';
-                  eye.title = target ? 'Hidden — tap to show' : 'Showing — tap to hide';
+                  eye.title = target ? 'Oculto: toca para mostrarlo' : 'Visible: toca para ocultarlo';
                   refreshSub();
-                  setStatus(target ? 'Hidden from the guide' : 'Showing in the guide', 'ok');
+                  setStatus(target ? 'Oculto en la guía' : 'Visible en la guía', 'ok');
                 })
                 .catch(function(){ setStatus(UNREACH, 'err'); });
             };
 
             var up = document.createElement('div');
-            up.className = 'btn mv'; up.innerHTML = '&#9650;'; up.title = 'Move up';
+            up.className = 'btn mv'; up.innerHTML = '&#9650;'; up.title = 'Subir';
             if (index === 0) up.setAttribute('disabled', '');
             up.onclick = function(){ move(index, index - 1); };
 
             var down = document.createElement('div');
-            down.className = 'btn mv'; down.innerHTML = '&#9660;'; down.title = 'Move down';
+            down.className = 'btn mv'; down.innerHTML = '&#9660;'; down.title = 'Bajar';
             if (index === channels.length - 1) down.setAttribute('disabled', '');
             down.onclick = function(){ move(index, index + 1); };
 
@@ -435,8 +435,8 @@ object ManagerPage {
               if (save) {
                 c.name = val || c.original;
                 post('/channel', { id: c.id, name: val })
-                  .then(function(){ setStatus('Renamed', 'ok'); })
-                  .catch(function(){ setStatus("Couldn't save the name.", 'err'); });
+                  .then(function(){ setStatus('Nombre cambiado', 'ok'); })
+                  .catch(function(){ setStatus("No se pudo guardar el nombre.", 'err'); });
               }
               var fresh = document.createElement('span');
               fresh.className = 'name'; fresh.textContent = c.name;
@@ -456,7 +456,7 @@ object ManagerPage {
             channels.splice(to, 0, item);
             renderChannels();
             post('/reorder', { ids: channels.map(function(c){ return c.id; }) })
-              .then(function(){ setStatus('Order saved', 'ok'); })
+              .then(function(){ setStatus('Orden guardado', 'ok'); })
               .catch(function(){ setStatus(UNREACH, 'err'); });
           }
 
@@ -468,7 +468,7 @@ object ManagerPage {
               el('recShare').value = r.share || '';
               el('recFolder').value = r.folder || '';
               el('recUser').value = r.user || '';
-              el('recPass').placeholder = r.hasPassword ? '•••• (unchanged)' : '';
+              el('recPass').placeholder = r.hasPassword ? '•••• (sin cambios)' : '';
               if (r.target === 'SMB') el('recCard').open = true;
             } catch (e) { /* leave the form blank if the TV can't be reached yet */ }
           }
@@ -482,24 +482,24 @@ object ManagerPage {
             };
           }
           function showTest(r){
-            if (r && r.ok) setStatus('Connected to the NAS — recordings will save there. ✓', 'ok');
-            else setStatus("Couldn't reach the NAS: " + ((r && r.error) || 'check the details') , 'err');
+            if (r && r.ok) setStatus('Conectado: las grabaciones se guardarán ahí. ✓', 'ok');
+            else setStatus("No se pudo llegar al disco de red: " + ((r && r.error) || 'revisa los datos') , 'err');
           }
           el('recSave').onclick = function(){
             var body = smbBody();
-            if (!body.host || !body.share) { setStatus('Server and share are required.', 'err'); return; }
-            setStatus('Saving & testing…');
+            if (!body.host || !body.share) { setStatus('Faltan el servidor y la carpeta compartida.', 'err'); return; }
+            setStatus('Guardando y probando…');
             post('/recording', body)
               .then(function(){
                 el('recPass').value = '';
-                el('recPass').placeholder = '•••• (unchanged)';
+                el('recPass').placeholder = '•••• (sin cambios)';
                 return post('/recording/test', {});   // test the settings we just stored
               })
               .then(showTest)
               .catch(function(){ setStatus(UNREACH, 'err'); });
           };
           el('recTest').onclick = function(){
-            setStatus('Testing…');
+            setStatus('Probando…');
             post('/recording/test', smbBody())
               .then(showTest)
               .catch(function(){ setStatus(UNREACH, 'err'); });
@@ -512,7 +512,7 @@ object ManagerPage {
             el('provUserField').hidden = (k !== 'xtream');
             el('provPassField').hidden = (k !== 'xtream');
             el('provMacField').hidden = (k !== 'stalker');
-            el('provUrlLabel').textContent = (k === 'm3u') ? 'Playlist URL' : (k === 'stalker' ? 'Portal URL' : 'Server address');
+            el('provUrlLabel').textContent = (k === 'm3u') ? 'Enlace de la lista' : (k === 'stalker' ? 'Enlace del portal' : 'Servidor');
             el('provUrl').placeholder = (k === 'm3u') ? 'http://example.com/playlist.m3u'
               : (k === 'stalker' ? 'http://portal.example.com:80/c' : 'http://example.com:8080');
           }
@@ -524,29 +524,29 @@ object ManagerPage {
                      username: el('provUser').value.trim(), password: el('provPass').value, mac: el('provMac').value.trim() };
           }
           function provInvalid(b){
-            if (!b.url) return 'Enter the URL.';
-            if (b.kind === 'xtream' && (!b.username || !b.password)) return 'Username and password are required.';
-            if (b.kind === 'stalker' && !b.mac) return 'A MAC address is required.';
+            if (!b.url) return 'Falta el enlace.';
+            if (b.kind === 'xtream' && (!b.username || !b.password)) return 'Faltan el usuario y la contraseña.';
+            if (b.kind === 'stalker' && !b.mac) return 'Falta la dirección MAC.';
             return null;
           }
           el('provTest').onclick = function(){
             var b = provBody(); var bad = provInvalid(b); if (bad){ setStatus(bad, 'err'); return; }
-            setStatus('Testing…');
+            setStatus('Probando…');
             post('/source/test', b)
-              .then(function(r){ if (r && r.ok) setStatus(r.message || 'Looks good.', 'ok'); else setStatus((r && r.error) || 'Test failed', 'err'); })
+              .then(function(r){ if (r && r.ok) setStatus(r.message || 'Funciona.', 'ok'); else setStatus((r && r.error) || 'La prueba falló', 'err'); })
               .catch(function(){ setStatus(UNREACH, 'err'); });
           };
           el('provSave').onclick = function(){
             var b = provBody(); var bad = provInvalid(b); if (bad){ setStatus(bad, 'err'); return; }
-            setStatus('Adding & loading channels…');
+            setStatus('Agregando y cargando canales…');
             post('/source', b)
               .then(function(r){
                 if (r && r.ok){
-                  setStatus('Added — ' + (r.channels || 0) + ' channels loaded.', 'ok');
+                  setStatus('Listo: ' + (r.channels || 0) + ' canales cargados.', 'ok');
                   el('provUrl').value = ''; el('provUser').value = ''; el('provPass').value = '';
                   el('provMac').value = ''; el('provName').value = '';
                   loadMeta();
-                } else setStatus((r && r.error) || 'Could not add the provider', 'err');
+                } else setStatus((r && r.error) || 'No se pudo agregar el proveedor', 'err');
               })
               .catch(function(){ setStatus(UNREACH, 'err'); });
           };

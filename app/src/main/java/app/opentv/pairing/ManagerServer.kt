@@ -99,7 +99,7 @@ class ManagerServer(
         val host = lanAddress()
         if (host == null) {
             _state.value = State.Failed(
-                "This device doesn't appear to be on a network, so a phone or laptop can't reach it.",
+                "Este equipo no está conectado a una red, así que el celular o el PC no pueden llegar a él.",
             )
             return
         }
@@ -118,7 +118,7 @@ class ManagerServer(
             ServerSocket(0)
         } catch (e: Exception) {
             Log.w(TAG, "Could not open a socket", e)
-            _state.value = State.Failed("Could not start the channel manager on this device.")
+            _state.value = State.Failed("No se pudo abrir el administrador de canales en este equipo.")
             return
         }
 
@@ -158,7 +158,7 @@ class ManagerServer(
                 if (running && idleFor > TimeUnit.MINUTES.toMillis(IDLE_TIMEOUT_MINUTES)) {
                     stop()
                     _state.value = State.Failed(
-                        "The channel manager closed after a while unused. Reopen it when you need it.",
+                        "El administrador se cerró por no usarse. Ábrelo de nuevo cuando lo necesites.",
                     )
                     break
                 }
@@ -406,7 +406,7 @@ class ManagerServer(
     private fun handleAddSource(output: OutputStream, body: String) {
         val draft = runCatching { json.decodeFromString(SourceReq.serializer(), body) }.getOrNull()?.toDraftOrNull()
         if (draft == null) {
-            writeJson(output, AddResultDto.serializer(), AddResultDto(ok = false, error = "Fill in the required fields for this provider type."))
+            writeJson(output, AddResultDto.serializer(), AddResultDto(ok = false, error = "Faltan datos para este tipo de lista."))
             return
         }
         val result = runBlocking {
@@ -415,7 +415,7 @@ class ManagerServer(
             }
             val id = sourceRepository.save(draft)
             val saved = sourceRepository.byId(id)
-                ?: return@runBlocking AddResultDto(ok = false, error = "Could not save the source.")
+                ?: return@runBlocking AddResultDto(ok = false, error = "No se pudo guardar la lista.")
             when (val r = catalog.syncLive(saved, System.currentTimeMillis())) {
                 is CatalogRepository.SyncResult.Success -> AddResultDto(ok = true, channels = r.channelCount)
                 is CatalogRepository.SyncResult.Failed -> AddResultDto(ok = false, error = r.reason)
@@ -428,7 +428,7 @@ class ManagerServer(
     private fun handleTestSource(output: OutputStream, body: String) {
         val draft = runCatching { json.decodeFromString(SourceReq.serializer(), body) }.getOrNull()?.toDraftOrNull()
         if (draft == null) {
-            writeJson(output, TestResultDto.serializer(), TestResultDto(ok = false, error = "Fill in the required fields for this provider type."))
+            writeJson(output, TestResultDto.serializer(), TestResultDto(ok = false, error = "Faltan datos para este tipo de lista."))
             return
         }
         val result = runBlocking { sourceRepository.test(draft) }

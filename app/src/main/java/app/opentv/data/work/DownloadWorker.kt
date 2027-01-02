@@ -114,7 +114,7 @@ class DownloadWorker(
                                 // The provider won't continue a file from an earlier run. Nothing
                                 // new has been fetched this run, so starting over loses nothing.
                                 unconfirmed > 0 && response.code != 401 && response.code != 403 -> startOver = true
-                                else -> throw Unrecoverable("The provider dropped the connection and can't resume a download.")
+                                else -> throw Unrecoverable("El proveedor cortó la conexión y no permite continuar la descarga.")
                             }
                             return@use
                         }
@@ -136,7 +136,7 @@ class DownloadWorker(
                                 sink!!.output.write(buffer, 0, read)
                             } catch (e: java.io.IOException) {
                                 // The drive or NAS went away — asking the provider again won't help.
-                                throw Unrecoverable(e.message ?: "Couldn't write to storage", e)
+                                throw Unrecoverable(e.message ?: "No se pudo guardar en el almacenamiento", e)
                             }
                             total += read
                             if (total - lastReport >= REPORT_BYTES) {
@@ -189,7 +189,7 @@ class DownloadWorker(
         }
         runCatching { sink?.close() }
         if (total <= 0L) {
-            repo.setFailed(id, "The provider returned an empty file.")
+            repo.setFailed(id, "El proveedor entregó un archivo vacío.")
             return Result.success()
         }
         repo.setProgress(id, total, total)

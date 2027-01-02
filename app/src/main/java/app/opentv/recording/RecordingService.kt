@@ -270,7 +270,7 @@ class RecordingService : Service() {
             else -> getString(R.string.rec_notification_many, count)
         }
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("OpenTV")
+            .setContentTitle("MM IPTV")
             .setContentText(text)
             .setSmallIcon(R.drawable.ic_stat_mm)
             .setOngoing(true)

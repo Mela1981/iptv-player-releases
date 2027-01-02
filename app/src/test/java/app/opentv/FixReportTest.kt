@@ -54,22 +54,22 @@ class FixReportTest {
         val report = FixReport(atMillis = 0, online = false, internetBps = 0)
         assertThat(report.outcome).isEqualTo(FixReport.Outcome.OFFLINE)
         assertThat(report.severity).isEqualTo(Severity.BAD)
-        assertThat(report.sentence()).contains("cannot reach the internet")
+        assertThat(report.sentence()).contains("no tiene internet")
     }
 
     @Test
     fun `a provider that does not answer is blamed, not the connection`() {
         val report = FixReport(atMillis = 0, online = true, internetBps = fast, providersDown = listOf("Acme"), providers = 1)
         assertThat(report.outcome).isEqualTo(FixReport.Outcome.PROVIDERS_DOWN)
-        assertThat(report.sentence()).contains("Acme did not answer")
-        assertThat(report.sentence()).contains("Your internet is fine")
+        assertThat(report.sentence()).contains("Acme no respondió")
+        assertThat(report.sentence()).contains("Tu internet está bien")
     }
 
     @Test
     fun `a slow connection is the answer whatever the copies did`() {
         val report = FixReport(atMillis = 0, online = true, internetBps = 3_000_000, providers = 1, channels = 2, improved = listOf("Sports"))
         assertThat(report.outcome).isEqualTo(FixReport.Outcome.INTERNET_SLOW)
-        assertThat(report.sentence()).contains("Your internet connection is the limit")
+        assertThat(report.sentence()).contains("Tu internet es el límite")
     }
 
     @Test
@@ -88,7 +88,7 @@ class FixReportTest {
         val report = FixReport(atMillis = 0, online = true, internetBps = fast, providers = 1, channels = 1, hopeless = listOf("Sports"))
         assertThat(report.outcome).isEqualTo(FixReport.Outcome.NO_GOOD_COPY)
         assertThat(report.severity).isEqualTo(Severity.WARN)
-        assertThat(report.sentence()).contains("Sports has no copy that keeps up")
+        assertThat(report.sentence()).contains("Sports no tiene ahora una copia que aguante")
     }
 
     @Test

@@ -691,7 +691,7 @@ class CatalogRepository(
             throw e
         } catch (e: Exception) {
             Log.w(TAG, "Catalogue sync failed for source ${source.id}", e)
-            SyncResult.Failed(e.message ?: "The catalogue could not be downloaded.", e)
+            SyncResult.Failed(e.message ?: "No se pudo bajar la lista.", e)
         }
     }
 
@@ -723,7 +723,7 @@ class CatalogRepository(
         val channels = api.liveStreams(source)
         if (channels.isEmpty()) {
             return SyncResult.Failed(
-                "The server returned no channels. The account may have no package assigned.",
+                "El servidor no entregó canales. Puede que la cuenta no tenga un plan asignado.",
                 null,
             )
         }
@@ -746,7 +746,7 @@ class CatalogRepository(
         val channels = stalkerApi.liveChannels(source)
         if (channels.isEmpty()) {
             return SyncResult.Failed(
-                "The portal returned no channels. The MAC may not be authorised, or its package is empty.",
+                "El portal no entregó canales. Puede que la MAC no esté autorizada o que su plan esté vacío.",
                 null,
             )
         }
@@ -812,13 +812,13 @@ class CatalogRepository(
         // Request.Builder().url() rejects anything that is not http(s) outright.
         val parsed = if (SourceRepository.isLocal(source.url)) {
             val file = SourceRepository.localFile(source.url)
-                ?: return SyncResult.Failed("That is not a file path this app can open.", null)
+                ?: return SyncResult.Failed("La app no puede abrir esa ruta de archivo.", null)
             when {
-                !file.exists() -> return SyncResult.Failed("No playlist file at ${file.path}.", null)
+                !file.exists() -> return SyncResult.Failed("No hay una lista en ${file.path}.", null)
                 !file.isFile -> return SyncResult.Failed("${file.path} is a folder.", null)
                 !file.canRead() -> return SyncResult.Failed(
-                    "${file.path} cannot be read. A file under Android/data/app.opentv/files " +
-                        "needs no permission; elsewhere on shared storage it does.",
+                    "No se puede leer ${file.path}. Un archivo en Android/data/app.opentv/files " +
+                        "no necesita permiso; en otra carpeta, sí.",
                     null,
                 )
             }
@@ -831,17 +831,17 @@ class CatalogRepository(
 
             http.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) {
-                    return SyncResult.Failed("Playlist download failed (HTTP ${response.code}).", null)
+                    return SyncResult.Failed("No se pudo bajar la lista (HTTP ${response.code}).", null)
                 }
                 val stream = response.body?.byteStream()
-                    ?: return SyncResult.Failed("The playlist was empty.", null)
+                    ?: return SyncResult.Failed("La lista está vacía.", null)
                 M3uParser.parse(stream, source.id)
             }
         }
 
         if (parsed.channels.isEmpty()) {
             return SyncResult.Failed(
-                "No channels found in that playlist. Check the URL points at an M3U file.",
+                "No hay canales en esa lista. Revisa que el enlace sea de un archivo M3U.",
                 null,
             )
         }

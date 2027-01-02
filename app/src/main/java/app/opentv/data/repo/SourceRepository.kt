@@ -60,12 +60,12 @@ class SourceRepository(
                         // here would download the whole thing twice to learn nothing new.
                         local == null ->
                             "La dirección parece correcta. Se comprobará al cargarla."
-                        !local.exists() -> error("No file at ${local.path}")
+                        !local.exists() -> error("No hay un archivo en ${local.path}")
                         !local.isFile -> error("${local.path} is a folder, not a playlist file")
                         !local.canRead() -> error(
-                            "${local.path} cannot be read. A file under " +
-                                "Android/data/app.opentv/files needs no permission; elsewhere " +
-                                "on shared storage it does.",
+                            "No se puede leer ${local.path}. Un archivo en " +
+                                "Android/data/app.opentv/files no necesita permiso; " +
+                                "en otra carpeta, sí.",
                         )
                         local.length() == 0L -> error("${local.name} is empty")
                         else -> "Found ${local.name} (${local.length()} bytes)."

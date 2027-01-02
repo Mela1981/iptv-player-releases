@@ -41,7 +41,7 @@ object DiagnosticsVerdict {
         sourceNames: Map<Long, String>,
     ): List<Finding> {
         val out = ArrayList<Finding>()
-        fun nameOf(sourceId: Long) = sourceNames[sourceId] ?: "this provider"
+        fun nameOf(sourceId: Long) = sourceNames[sourceId] ?: "este proveedor"
 
         // ---- The internet connection itself ------------------------------------------------
         val internet = probes.firstOrNull { it.kind == ProbeResult.KIND_INTERNET }
@@ -49,19 +49,19 @@ object DiagnosticsVerdict {
         if (internet != null) {
             when {
                 !internet.ok -> out += Finding(
-                    Severity.BAD, "This device could not reach the internet",
-                    "The speed test failed: ${internet.error ?: "no response"}. Nothing will stream until that is fixed — " +
-                        "check the network cable or Wi-Fi on this device.",
+                    Severity.BAD, "Este equipo no tiene internet",
+                    "La prueba de velocidad falló: ${internet.error ?: "sin respuesta"}. Sin internet no se verá nada: " +
+                        "revisa el cable de red o el wifi de este equipo.",
                 )
                 internet.throughputBps < SLOW_INTERNET_BPS -> out += Finding(
-                    Severity.BAD, "Your internet connection is slow (${mbps(internet.throughputBps)})",
-                    "HD channels need a steady 8 Mbps and 4K needs about 25. At this speed buffering is expected " +
-                        "whatever the provider does. Lower-quality versions of a channel will play more smoothly.",
+                    Severity.BAD, "Tu internet está lento (${mbps(internet.throughputBps)})",
+                    "Los canales HD necesitan 8 Mbps estables y los 4K cerca de 25. A esta velocidad es normal que se corte, " +
+                        "sea cual sea el proveedor. Las versiones de menor calidad de un canal se verán mejor.",
                 )
                 internet.throughputBps < MODEST_INTERNET_BPS -> out += Finding(
-                    Severity.WARN, "Your internet is fast enough for HD, tight for 4K (${mbps(internet.throughputBps)})",
-                    "HD should be fine. 4K streams need about 25 Mbps to themselves, so they may buffer when anything " +
-                        "else in the house is using the connection.",
+                    Severity.WARN, "Tu internet alcanza para HD y queda justo para 4K (${mbps(internet.throughputBps)})",
+                    "El HD debería verse bien. El 4K necesita unos 25 Mbps solo para él, así que puede cortarse cuando " +
+                        "alguien más en la casa usa la conexión.",
                 )
                 else -> internetHealthy = true
             }
@@ -70,14 +70,14 @@ object DiagnosticsVerdict {
                 val wifi = internet.transport == "wifi"
                 out += Finding(
                     Severity.WARN,
-                    "The connection is unsteady (${internet.latencyMillis} ms, ±${internet.jitterMillis} ms)",
+                    "La conexión está inestable (${internet.latencyMillis} ms, ±${internet.jitterMillis} ms)",
                     if (wifi) {
-                        "Response times are swinging, which on Wi-Fi usually means a weak or crowded signal. Live " +
-                            "streams cope badly with that. A network cable to this device, or moving it nearer the " +
-                            "router, is the fix that works."
+                        "Los tiempos de respuesta varían mucho, y con wifi eso suele ser señal débil o muchas redes cerca. La TV " +
+                            "en vivo lo nota enseguida. Se arregla con un cable de red a este equipo, o acercándolo al " +
+                            "router."
                     } else {
-                        "Response times are swinging even though this device is not on Wi-Fi. That points at the " +
-                            "line itself or something else in the house saturating it."
+                        "Los tiempos de respuesta varían mucho aunque este equipo no usa wifi. Puede ser la " +
+                            "línea misma u otro equipo de la casa que la está ocupando."
                     },
                 )
             }
@@ -94,25 +94,25 @@ object DiagnosticsVerdict {
             // far worse (or better) than what the viewer actually sat through.
             val minutes = (summary.watchedMillis / 60_000).coerceAtLeast(1)
             val record = buildString {
-                append("it stopped to buffer ${summary.stallCount} ${if (summary.stallCount == 1) "time" else "times"}")
-                append(" (${summary.stallMillis / 1000} s of waiting)")
-                if (summary.reconnects > 0) append(" and dropped the connection ${summary.reconnects} ${if (summary.reconnects == 1) "time" else "times"}")
-                if (summary.failedStarts > 0) append(", and ${summary.failedStarts} ${if (summary.failedStarts == 1) "channel" else "channels"} never started")
-                append(" in $minutes ${if (minutes == 1L) "minute" else "minutes"} of viewing")
+                append("se detuvo a cargar ${summary.stallCount} ${if (summary.stallCount == 1) "vez" else "veces"}")
+                append(" (${summary.stallMillis / 1000} s de espera)")
+                if (summary.reconnects > 0) append(", cortó la conexión ${summary.reconnects} ${if (summary.reconnects == 1) "vez" else "veces"}")
+                if (summary.failedStarts > 0) append(" y ${summary.failedStarts} ${if (summary.failedStarts == 1) "canal nunca abrió" else "canales nunca abrieron"}")
+                append(" en $minutes ${if (minutes == 1L) "minuto" else "minutos"} de uso")
             }
             val detail = when {
                 good.isNotEmpty() ->
-                    "Over the same period ${nameOf(good.keys.first())} played cleanly on this same device and " +
-                        "network, so the problem is on ${nameOf(sourceId)}'s side: an overloaded server or a poor " +
-                        "route to it. Nothing in this house will fix that."
+                    "En el mismo período, ${nameOf(good.keys.first())} se vio bien en este mismo equipo y " +
+                        "red, así que el problema es de ${nameOf(sourceId)}: un servidor sobrecargado o una mala " +
+                        "ruta hacia él. No se arregla desde tu casa."
                 internetHealthy ->
-                    "Your internet tested healthy (${mbps(internet!!.throughputBps)}), so the bottleneck is between " +
-                        "your ISP and the provider's server, or the server itself. Try another version of the " +
-                        "channel, or run the VPN comparison below to see whether a different route helps."
+                    "Tu internet salió bien en la prueba (${mbps(internet!!.throughputBps)}), así que el problema está entre " +
+                        "tu compañía y el servidor del proveedor, o en ese servidor. Prueba otra versión del " +
+                        "canal, o usa la comparación con VPN de más abajo para ver si otra ruta ayuda."
                 else ->
-                    "Run the speed test below to find out whether this is the provider or your own connection."
+                    "Haz la prueba de velocidad de más abajo para saber si es el proveedor o tu conexión."
             }
-            out += Finding(Severity.BAD, "${nameOf(sourceId)} is buffering", "With ${nameOf(sourceId)}, $record. $detail")
+            out += Finding(Severity.BAD, "${nameOf(sourceId)} se está cortando", "Con ${nameOf(sourceId)}: $record. $detail")
         }
 
         // ---- "It plays, then jumps back a few seconds" -------------------------------------
@@ -123,14 +123,14 @@ object DiagnosticsVerdict {
                 .maxByOrNull { e -> e.value.sumOf { it.reconnects } }?.key.orEmpty()
             out += Finding(
                 Severity.WARN,
-                "The picture jumping back a few seconds: found the cause",
-                "The provider's server closed the stream mid-programme $reconnects times recently" +
-                    (if (worstHost.isNotEmpty()) " (mostly $worstHost)" else "") +
-                    ". Each time, the app reconnects by itself within a second or two, and the server starts the " +
-                    "new connection slightly behind where the old one ended — so you see the last few seconds again" +
-                    (if (jumps > 0) " ($jumps replays were measured directly)" else "") +
-                    ". It is the provider dropping connections, usually because the server is overloaded or the " +
-                    "account is being used on a second device.",
+                "La imagen retrocede unos segundos: encontramos la causa",
+                "El servidor del proveedor cortó la señal a mitad de programa $reconnects veces hace poco" +
+                    (if (worstHost.isNotEmpty()) " (casi siempre $worstHost)" else "") +
+                    ". Cada vez la app se reconecta sola en uno o dos segundos, y el servidor empieza la " +
+                    "conexión nueva un poco antes de donde iba, por eso ves otra vez los últimos segundos" +
+                    (if (jumps > 0) " (medimos $jumps repeticiones)" else "") +
+                    ". Es el proveedor el que corta, casi siempre porque su servidor está sobrecargado o porque la " +
+                    "cuenta se usa en otro equipo.",
             )
         }
 
@@ -140,15 +140,15 @@ object DiagnosticsVerdict {
             val headroom = p.throughputBps.toDouble() / p.bitrateBps
             if (headroom < MIN_HEADROOM) {
                 val blame = if (internetHealthy && internet!!.throughputBps > p.throughputBps * 3) {
-                    "Your internet managed ${mbps(internet.throughputBps)} in the same test, so it is the provider's " +
-                        "server that cannot send this stream fast enough."
+                    "Tu internet llegó a ${mbps(internet.throughputBps)} en la misma prueba, así que es el servidor " +
+                        "del proveedor el que no manda la señal a tiempo."
                 } else {
-                    "There is no margin, so any dip becomes a stall."
+                    "No hay margen: cualquier baja se nota como un corte."
                 }
                 out += Finding(
                     Severity.BAD,
-                    "${p.label} arrives too slowly to play smoothly",
-                    "The stream needs ${mbps(p.bitrateBps)} and ${p.host} delivered ${mbps(p.throughputBps)}. $blame",
+                    "${p.label} llega muy lento para verse bien",
+                    "La señal necesita ${mbps(p.bitrateBps)} y ${p.host} entregó ${mbps(p.throughputBps)}. $blame",
                 )
             }
         }
@@ -158,18 +158,18 @@ object DiagnosticsVerdict {
         for (p in portals.filter { !it.vpn }.ifEmpty { portals }) {
             when {
                 !p.ok -> out += Finding(
-                    Severity.BAD, "${p.label}'s server did not answer",
-                    "${p.error ?: "No response"}. If the channels of this provider will not start at all, this is why.",
+                    Severity.BAD, "El servidor de ${p.label} no respondió",
+                    "${p.error ?: "Sin respuesta"}. Si los canales de este proveedor no abren, es por esto.",
                 )
                 p.dnsMillis > SLOW_DNS_MILLIS -> out += Finding(
-                    Severity.WARN, "Looking up ${p.label}'s address is slow (${p.dnsMillis} ms)",
-                    "That delay is added to every channel change. Setting this device's or your router's DNS to " +
-                        "1.1.1.1 or 8.8.8.8 usually removes it.",
+                    Severity.WARN, "Encontrar la dirección de ${p.label} es lento (${p.dnsMillis} ms)",
+                    "Esa demora se suma a cada cambio de canal. Poner el DNS de este equipo o del router en " +
+                        "1.1.1.1 u 8.8.8.8 suele quitarla.",
                 )
                 p.ttfbMillis > SLOW_TTFB_MILLIS -> out += Finding(
-                    Severity.WARN, "${p.label}'s server is slow to respond (${p.ttfbMillis} ms)",
-                    "A healthy server answers in well under half a second. Slow answers make channels slow to start " +
-                        "and are a sign the server is busy.",
+                    Severity.WARN, "El servidor de ${p.label} responde lento (${p.ttfbMillis} ms)",
+                    "Un servidor sano responde en menos de medio segundo. Si tarda, los canales demoran en abrir, " +
+                        "y es señal de que está ocupado.",
                 )
             }
         }
@@ -181,11 +181,11 @@ object DiagnosticsVerdict {
             val worst = sessions.filter { it.streamGaps > 0 }.groupBy { it.channelName }
                 .maxByOrNull { (_, list) -> list.sumOf { it.streamGaps } }?.key.orEmpty()
             out += Finding(
-                Severity.WARN, "Streams are arriving with pieces missing",
-                "$gaps times the sound skipped ahead because a slice of the stream never arrived" +
-                    (if (worst.isNotEmpty()) ", most often on $worst" else "") + ". The stream is broken before it " +
-                    "leaves the provider, so neither a faster connection nor a VPN will fix it — another copy " +
-                    "of the channel, or another provider, will.",
+                Severity.WARN, "La señal llega con partes perdidas",
+                "El sonido saltó $gaps veces porque una parte de la señal nunca llegó" +
+                    (if (worst.isNotEmpty()) ", sobre todo en $worst" else "") + ". La señal ya viene dañada " +
+                    "desde el proveedor: no se arregla con más velocidad ni con una VPN, sino con otra copia " +
+                    "del canal o con otro proveedor.",
             )
         }
 
@@ -197,24 +197,24 @@ object DiagnosticsVerdict {
         val dropped = sessions.sumOf { it.droppedFrames }
         if (watchedMinutes >= 10 && dropped / watchedMinutes > DROPPED_FRAMES_PER_MINUTE) {
             out += Finding(
-                Severity.WARN, "This device is struggling to decode the video",
-                "It dropped $dropped frames in the last ${watchedMinutes.toInt()} minutes of viewing. That looks like " +
-                    "stutter rather than buffering, and comes from the device, not the network. A lower-quality " +
-                    "version of the channel (HD instead of 4K, or 25 fps instead of 50) will play smoothly.",
+                Severity.WARN, "A este equipo le cuesta mostrar el video",
+                "Se saltó $dropped cuadros en los últimos ${watchedMinutes.toInt()} minutos. Se ve como " +
+                    "tirones, no como cortes, y es del equipo, no de la red. Una versión de menor calidad " +
+                    "del canal (HD en vez de 4K, o 25 cuadros en vez de 50) se verá fluida.",
             )
         }
 
         if (out.isEmpty()) {
             out += if (internet == null && byProvider.isEmpty()) {
                 Finding(
-                    Severity.INFO, "Nothing measured yet",
-                    "Run the speed test, or just watch some TV: every channel you watch is measured in the " +
-                        "background and the results appear here.",
+                    Severity.INFO, "Aún no hay mediciones",
+                    "Haz la prueba de velocidad o simplemente mira TV: cada canal que ves se mide " +
+                        "solo, y los resultados aparecen aquí.",
                 )
             } else {
                 Finding(
-                    Severity.GOOD, "Everything measured looks healthy",
-                    "No sign of trouble with your connection or your providers in what has been measured so far.",
+                    Severity.GOOD, "Todo lo medido se ve bien",
+                    "No hay señales de problemas en tu conexión ni en tus proveedores.",
                 )
             }
         }
@@ -232,18 +232,18 @@ object DiagnosticsVerdict {
             val delta = on.score() - off.score()
             if (delta >= VPN_SCORE_DELTA) {
                 return Finding(
-                    Severity.INFO, "Streams play better with your VPN on",
-                    "Viewing scored ${on.score()}/100 through the VPN against ${off.score()}/100 without it. When a VPN " +
-                        "improves things, the usual reason is that your internet provider slows down or poorly routes " +
-                        "IPTV traffic, and the VPN hides it. Keeping the VPN on for TV is worthwhile.",
+                    Severity.INFO, "Los canales se ven mejor con la VPN encendida",
+                    "Con la VPN sacó ${on.score()}/100 y sin ella ${off.score()}/100. Cuando una VPN " +
+                        "mejora las cosas, suele ser porque tu compañía de internet frena o encamina mal " +
+                        "este tipo de tráfico. Conviene dejarla encendida para ver TV.",
                 )
             }
             if (delta <= -VPN_SCORE_DELTA) {
                 return Finding(
-                    Severity.INFO, "Your VPN is making streams worse",
-                    "Viewing scored ${on.score()}/100 through the VPN against ${off.score()}/100 without it. The VPN " +
-                        "server is adding a detour or is itself congested. Try a VPN location nearer to you, or " +
-                        "leave it off for TV.",
+                    Severity.INFO, "Tu VPN empeora la señal",
+                    "Con la VPN sacó ${on.score()}/100 y sin ella ${off.score()}/100. El servidor " +
+                        "de la VPN está lejos o congestionado. Prueba una ubicación más cercana, o " +
+                        "apágala para ver TV.",
                 )
             }
         }
@@ -256,17 +256,17 @@ object DiagnosticsVerdict {
             // says anything.
             if (ratio >= VPN_SPEED_RATIO) {
                 return Finding(
-                    Severity.INFO, "The VPN route to ${withVpn.host} is faster",
-                    "${withVpn.label} arrived at ${mbps(withVpn.throughputBps)} through the VPN and " +
-                        "${mbps(without.throughputBps)} without. That suggests your internet provider is limiting this " +
-                        "traffic; the VPN is worth keeping on for TV.",
+                    Severity.INFO, "Con VPN se llega más rápido a ${withVpn.host}",
+                    "${withVpn.label} llegó a ${mbps(withVpn.throughputBps)} con la VPN y a " +
+                        "${mbps(without.throughputBps)} sin ella. Parece que tu compañía de internet limita este " +
+                        "tráfico; conviene dejar la VPN encendida para ver TV.",
                 )
             }
             if (ratio <= 1 / VPN_SPEED_RATIO) {
                 return Finding(
-                    Severity.INFO, "The VPN route to ${withVpn.host} is slower",
-                    "${withVpn.label} arrived at ${mbps(withVpn.throughputBps)} through the VPN and " +
-                        "${mbps(without.throughputBps)} without. The VPN is costing speed here.",
+                    Severity.INFO, "Con VPN se llega más lento a ${withVpn.host}",
+                    "${withVpn.label} llegó a ${mbps(withVpn.throughputBps)} con la VPN y a " +
+                        "${mbps(without.throughputBps)} sin ella. Aquí la VPN te quita velocidad.",
                 )
             }
         }

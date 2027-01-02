@@ -1,19 +1,23 @@
-def centro(): adb('shell', 'input', 'tap', '960', '500'); time.sleep(1.2)
-tocar('TV en vivo'); time.sleep(6); k(DER, ABA, ABA); k(OK, t=11); k(OK, t=1); k(*[DER] * 8, t=.25); foto('a0-barra', .1); k(OK, t=5); foto('a1-dos'); say(textos())
-k(DER, t=1); k(OK, t=2); foto('a2-elegir', .2); k(ABA, ABA, ABA); k(OK, t=6); foto('a3-dos-canales'); say(textos())
-k(OK, t=1.5); foto('a4-opciones', .1); k(ABA, ABA, ABA, ABA); k(OK, t=3); foto('a5-cuatro', .1)
-k(ABA, t=1); k(OK, t=1.5); k(*[ABA] * 5); k(OK, t=5); k(DER, t=1); foto('a5b-vacio', .1); k(OK, t=1.5); k(*[ABA] * 7); k(OK, t=8); foto('a6-cuatro-canales'); say(textos())
-k(ARR, t=2); foto('a7-sonido', .1)
-adb('shell', 'input', 'keyevent', '3'); time.sleep(4); adb('shell', 'monkey', '-p', P, '-c', 'android.intent.category.LAUNCHER', '1'); time.sleep(8); foto('a8-volver-a-la-app')
-k(OK, t=1.5); k(OK, t=6); foto('a9-grande', .1); say(textos()); k(ATRAS, t=3); foto('b0-atras', .1)
-# Ajuste de la TV
-k(ATRAS, t=2); tocar('Ajustes'); time.sleep(2); say(textos()); foto('c0', .1); tocar('Pantalla'); time.sleep(2)
-for _ in range(40):
-    if 'velocidad del video' in textos(): break
-    k(ABA, ABA, t=.25)
-foto('c1-ajuste', .2); tocar('velocidad del video'); foto('c2-ajuste-activo', .5); k(ATRAS, t=2); k(ATRAS, t=3)
-tocar('TV en vivo'); time.sleep(5); k(DER, ABA, ABA); k(OK, t=9); foto('c3', .1)
-k(ATRAS, t=3)
-adb('shell', 'wm', 'size', 'reset'); adb('shell', 'wm', 'density', 'reset'); time.sleep(6); foto('d0', .1)
-adb('shell', 'am', 'force-stop', P); abrir(); tocar('TV en vivo'); time.sleep(4); tocar('Cumbre'); time.sleep(11); k(OK, t=1); k(*[DER] * 8, t=.25); k(OK, t=6); foto('d1-celular-varios', .1); k(ATRAS, t=3); foto('d2', .1)
-print(adb('logcat', '-d', '-s', 'MMPantalla:I')); ok('midió 25 cuadros', 'Video a 25.0' in adb('logcat', '-d', '-s', 'MMPantalla:I'))
+tocar('TV en vivo'); time.sleep(5); k(DER, ABA, ABA); k(OK, t=35); foto('a1-canal', .1); k(ATRAS, t=3); k(ATRAS, t=2)
+def buscar(x):
+    for _ in range(45):
+        if x in textos(): tocar(x); return True
+        k(ABA, ABA, t=.25)
+    say('NO ENCONTRADO', x, textos()[:500]); return False
+tocar('Ajustes'); time.sleep(2); say(textos()); foto('a2-ajustes', .1)
+for g in ('Canales', 'Listas', 'Proveedores', 'Sistema', 'Avanzado', 'Ayuda'):
+    pass
+if buscar('Gestionar desde el tel'):
+    time.sleep(4); t = textos(); say(t); foto('a3-administrador', .1)
+    m = re.search(r'http://[\d.]+:(\d+)/\?t=([\w-]+)', t); adb('forward', 'tcp:9100', 'tcp:' + m.group(1))
+    def pide(p, d=None):
+        r = urllib.request.Request(f'http://127.0.0.1:9100{p}?t={m.group(2)}', json.dumps(d).encode() if d is not None else None, {'Content-Type': 'application/json'})
+        return urllib.request.urlopen(r, timeout=60).read().decode()
+    import json
+    h = pide('/'); open('admin.html', 'w').write(h); ok('página en español', 'administrar canales' in h and 'OpenTV' not in h)
+    ok('página carga categorías', len(json.loads(pide('/meta'))['categories']) > 3)
+    say('prueba', pide('/source/test', {'kind': 'm3u', 'name': '', 'url': 'http://127.0.0.1:8000/nada.m3u', 'username': '', 'password': '', 'mac': ''}), pide('/source/test', {'kind': 'xtream', 'url': ''}))
+    import subprocess; subprocess.run('google-chrome --headless --no-sandbox --hide-scrollbars --window-size=430,1500 --virtual-time-budget=6000 --screenshot=w.png "http://127.0.0.1:9100/?t=' + m.group(2) + '" ; ffmpeg -loglevel error -y -i w.png -q:v 4 fotos/a4-pagina.jpg', shell=True)
+    k(ATRAS, t=2)
+if buscar('Diagnóstico de reproducción'):
+    time.sleep(3); say(textos()); foto('b1-diagnostico', .1); k(OK, t=45); say(textos()); foto('b2-diagnostico', .1); k(ABA, ABA, ABA, t=1); foto('b3-diagnostico', .1); say(textos())

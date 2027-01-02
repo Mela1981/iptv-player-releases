@@ -60,43 +60,45 @@ data class FixReport(
     fun sentence(): String {
         val speed = mbps(internetBps)
         val down = providersDown.takeIf { it.isNotEmpty() }?.let {
-            " ${names(it)} did not answer, which is on the provider's side — try again later."
+            " ${noResponde(it)}, y eso es del proveedor. Prueba más tarde."
         }.orEmpty()
         val stuck = hopeless.takeIf { it.isNotEmpty() }?.let {
-            " ${names(it)} ${if (it.size == 1) "has" else "have"} no copy that keeps up right now: that is the " +
-                "provider's server, not your connection."
+            " ${names(it)} ${if (it.size == 1) "no tiene" else "no tienen"} ahora una copia que aguante: es el " +
+                "servidor del proveedor, no tu conexión."
         }.orEmpty()
         return when (outcome) {
             Outcome.OFFLINE ->
-                "This device cannot reach the internet, so nothing will stream until that is fixed. Check its " +
-                    "network cable or Wi-Fi."
+                "Este equipo no tiene internet, y sin eso no se verá nada. Revisa el " +
+                    "cable de red o el wifi."
             Outcome.PROVIDERS_DOWN ->
-                "Your internet is fine ($speed), but ${names(providersDown)} did not answer. That is on the " +
-                    "provider's side; nothing in this house will fix it. Try again later."
+                "Tu internet está bien ($speed), pero ${noResponde(providersDown)}. Eso es del " +
+                    "proveedor y no se arregla desde tu casa. Prueba más tarde."
             Outcome.INTERNET_SLOW -> {
                 val best = SpeedGuide.best(internetBps)
-                "Your internet connection is the limit: at $speed " +
-                    (if (best == null) "even standard definition will struggle" else "only standard definition plays with room to spare") +
-                    ", whatever the provider does. Lower-quality versions of a channel will play more smoothly."
+                "Tu internet es el límite: con $speed " +
+                    (if (best == null) "hasta la calidad estándar va a costar" else "solo la calidad estándar va holgada") +
+                    ", sea cual sea el proveedor. Las versiones de menor calidad de un canal se verán mejor."
             }
             Outcome.NOTHING_WATCHED ->
-                "Your internet ($speed) and your provider both look healthy. Watch a few channels, then run this " +
-                    "again so there is something to tune.$down"
+                "Tu internet ($speed) y tu proveedor se ven bien. Mira algunos canales y repite esta prueba, " +
+                    "así habrá algo que ajustar.$down"
             Outcome.IMPROVED ->
-                "Fixed: ${names(improved)} will now open on a steadier copy. Your internet is fine ($speed).$stuck$down"
+                "Listo: ${names(improved)} ahora ${if (improved.size == 1) "se abre" else "se abren"} en una copia más estable. Tu internet está bien ($speed).$stuck$down"
             Outcome.NO_GOOD_COPY ->
-                "Your internet is fine ($speed).$stuck$down"
+                "Tu internet está bien ($speed).$stuck$down"
             Outcome.ALL_GOOD ->
-                "Nothing needed fixing: your internet is fine ($speed) and the " +
-                    (if (channels == 1) "channel you watch most already opens" else "$channels channels you watch most already open") +
-                    " on ${if (channels == 1) "its" else "their"} strongest copy.$down"
+                "No había nada que arreglar: tu internet está bien ($speed) y " +
+                    (if (channels == 1) "el canal que más ves ya se abre" else "los $channels canales que más ves ya se abren") +
+                    " en su mejor copia.$down"
         }
     }
 
+    private fun noResponde(list: List<String>) = names(list) + if (list.size == 1) " no respondió" else " no respondieron"
+
     private fun names(list: List<String>): String = when {
         list.size <= 1 -> list.firstOrNull().orEmpty()
-        list.size <= MAX_NAMED -> list.dropLast(1).joinToString(", ") + " and " + list.last()
-        else -> list.take(MAX_NAMED).joinToString(", ") + " and ${list.size - MAX_NAMED} more"
+        list.size <= MAX_NAMED -> list.dropLast(1).joinToString(", ") + " y " + list.last()
+        else -> list.take(MAX_NAMED).joinToString(", ") + " y ${list.size - MAX_NAMED} más"
     }
 
     private companion object {
@@ -169,17 +171,17 @@ object ReportCard {
         val best = marked.firstOrNull() ?: return null
         if (marked.size >= 2) {
             val gap = best.week.score() - marked[1].week.score()
-            return if (gap >= NOTICEABLE) "${best.name} was your steadiest provider this week."
-            else "Your providers were about as steady as each other this week."
+            return if (gap >= NOTICEABLE) "${best.name} fue tu proveedor más estable esta semana."
+            else "Tus proveedores anduvieron parecidos esta semana."
         }
         return when (best.trend) {
-            ProviderReport.Trend.BETTER -> "${best.name} played better this week than last."
-            ProviderReport.Trend.WORSE -> "${best.name} played worse this week than last."
-            ProviderReport.Trend.SAME -> "${best.name} played about the same as last week."
+            ProviderReport.Trend.BETTER -> "${best.name} anduvo mejor que la semana pasada."
+            ProviderReport.Trend.WORSE -> "${best.name} anduvo peor que la semana pasada."
+            ProviderReport.Trend.SAME -> "${best.name} anduvo igual que la semana pasada."
             null -> when (best.letter) {
-                'A', 'B' -> "${best.name} played well this week."
-                'C' -> "${best.name} was patchy this week."
-                else -> "${best.name} struggled this week."
+                'A', 'B' -> "${best.name} anduvo bien esta semana."
+                'C' -> "${best.name} anduvo irregular esta semana."
+                else -> "${best.name} anduvo mal esta semana."
             }
         }
     }
