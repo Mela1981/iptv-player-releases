@@ -57,6 +57,7 @@ import androidx.compose.material.icons.filled.FastRewind
 import androidx.compose.material.icons.filled.FiberManualRecord
 import androidx.compose.material.icons.filled.HighQuality
 import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -159,6 +160,7 @@ import java.util.Locale
 fun PlayerScreen(
     channelId: Long?,
     onBack: () -> Unit,
+    onMultiview: (Long) -> Unit = {},
 ) {
     // Full-screen video on a phone is watched sideways; rotation is handed back on the way out.
     app.opentv.ui.LandscapeOnPhones()
@@ -332,7 +334,7 @@ fun PlayerScreen(
             is PlayerController.State.Buffering -> if (tuning == Tuning.ASKED) tuning = Tuning.LOADING
             is PlayerController.State.Playing -> if (tuning == Tuning.LOADING) tuning = Tuning.DONE
             // Mientras se va a reintentar solo, no se muestra como falla
-            is PlayerController.State.Error -> if (tuning == Tuning.LOADING && !now.canRetry) tuning = Tuning.DONE
+            is PlayerController.State.Error -> if (tuning == Tuning.LOADING && !now.retrying) tuning = Tuning.DONE
             PlayerController.State.Ended -> if (tuning == Tuning.LOADING) tuning = Tuning.DONE
             else -> Unit
         }
@@ -835,6 +837,7 @@ fun PlayerScreen(
     ) {
         VideoFrame(controller.player, if (inPip) VideoAspect.FIT else resizeMode, contentKey = currentId, onView = { playerView[0] = it })
 
+        MatchScreenToVideo(controller)
         ZapCover(visible = tuning != Tuning.DONE && !inPip, item = bannerItem?.takeIf { it.id == bannerChannelId })
 
         // The channel number as you type it, top-right, until it resolves.
@@ -1077,6 +1080,9 @@ fun PlayerScreen(
                             tint = Color(0xFFE53935),
                         ) { toggleRecord() },
                     )
+                    currentId?.let { id ->
+                        add(ChipSpec(Icons.Filled.GridView, "Varios canales", false) { onMultiview(id) })
+                    }
                     if (pipSupported) {
                         add(ChipSpec(Icons.Filled.PictureInPictureAlt, stringResource(R.string.player_pop_out), false) {
                             (context.findActivity() as? app.opentv.MainActivity)?.enterPipNow()

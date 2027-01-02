@@ -242,6 +242,7 @@ object Routes {
     const val HOME = "home"
     const val ADD_SOURCE = "add-source"
     const val PLAYER = "player/{channelId}"
+    const val MULTI = "multi/{channelId}"
     // The optional text is what a deep link (opentv://search?q=…) asked to search for.
     const val SEARCH = "search?q={q}"
     const val EPG_SETTINGS = "epg-settings"
@@ -272,6 +273,7 @@ object Routes {
     // the player can look up the way a channel is.
     const val VOD_PLAYER = "vod?key={key}&url={url}&title={title}&ua={ua}"
 
+    fun multi(channelId: Long) = "multi/$channelId"
     fun player(channelId: Long) = "player/$channelId"
     fun search(query: String = "") = "search?q=${java.net.URLEncoder.encode(query, "UTF-8")}"
     fun seriesDetail(seriesId: Long) = "series/$seriesId"
@@ -389,7 +391,7 @@ private fun OpenTvApp(isTelevision: Boolean) {
     Box(Modifier.fillMaxSize()) {
         // MM IPTV: fundido corto (por defecto Navigation usa uno de 700 ms). Con el video no: su
         // superficie no se puede animar y el paso lo hace VideoTransition.
-        val withVideo = setOf(Routes.PLAYER, Routes.VOD_PLAYER)
+        val withVideo = setOf(Routes.PLAYER, Routes.VOD_PLAYER, Routes.MULTI)
         fun androidx.compose.animation.AnimatedContentTransitionScope<androidx.navigation.NavBackStackEntry>.video() =
             initialState.destination.route in withVideo || targetState.destination.route in withVideo
         NavHost(
@@ -609,6 +611,19 @@ private fun OpenTvApp(isTelevision: Boolean) {
                 PlayerScreen(
                     channelId = channelId,
                     onBack = { navController.popSafely() },
+                    onMultiview = { id ->
+                        navController.navigate(Routes.multi(id)) { popUpTo(Routes.PLAYER) { inclusive = true } }
+                    },
+                )
+            }
+
+            composable(Routes.MULTI) { entry ->
+                app.opentv.ui.player.MultiviewScreen(
+                    channelId = entry.arguments?.getString("channelId")?.toLongOrNull() ?: return@composable,
+                    onOpenFull = { id ->
+                        navController.navigate(Routes.player(id)) { popUpTo(Routes.MULTI) { inclusive = true } }
+                    },
+                    onBack = { navController.popSafely() },
                 )
             }
 
@@ -696,7 +711,7 @@ private fun OpenTvApp(isTelevision: Boolean) {
         // build is updated by Play itself, so it never looks for one.
         if (!BuildConfig.PLAY_STORE) {
             val route = currentBackStackEntry?.destination?.route
-            UpdateGate(paused = route == Routes.PLAYER || route == Routes.VOD_PLAYER)
+            UpdateGate(paused = route == Routes.PLAYER || route == Routes.MULTI || route == Routes.VOD_PLAYER)
         }
 
         // "About to switch to a recording" banner — shows 30s before an auto-switch fires.
@@ -705,7 +720,7 @@ private fun OpenTvApp(isTelevision: Boolean) {
         // MM IPTV: funciones de la licencia y avisos de vencimiento. Nunca encima de lo que se está viendo.
         val rutaActual = currentBackStackEntry?.destination?.route
         LaunchedEffect(rutaActual) {
-            app.opentv.licencia.Licencia.viendo = rutaActual == Routes.PLAYER || rutaActual == Routes.VOD_PLAYER
+            app.opentv.licencia.Licencia.viendo = rutaActual == Routes.PLAYER || rutaActual == Routes.MULTI || rutaActual == Routes.VOD_PLAYER
             app.opentv.licencia.Licencia.evaluar(bootContext)
         }
         if (rutaActual != Routes.VOD_PLAYER) app.opentv.ui.settings.LicenciaAvisos {

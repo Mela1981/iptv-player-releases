@@ -73,7 +73,7 @@ abrir(); tocar('control remoto'); time.sleep(3); t = textos()
 m = re.search(r'http://[\d.]+:(\d+)', t); c = re.search(r'\| (\d{3} \d{3}) \|', t); adb('forward', 'tcp:9000', 'tcp:' + m.group(1))
 urllib.request.urlopen('http://127.0.0.1:9000/submit', urllib.parse.urlencode({'t': '', 'code': c.group(1), 'pega': 'http://127.0.0.1:8000/get.php?username=ana&password=clave&type=m3u_plus'}).encode(), timeout=20).read()
 time.sleep(25); quitar(); foto('a0-inicio')
-try: exec(open('pasos.py', encoding='utf-8').read())
+try: exec(open(os.environ.get('PASOS', 'pasos.py'), encoding='utf-8').read())
 except Exception as e: say('ERROR', repr(e)); foto('error')
 ok('sigue viva', bool(adb('shell', 'pidof', P).strip())); c = adb('logcat', '-d', '-s', 'AndroidRuntime:E'); ok('sin cierres', 'FATAL' not in c); print(c[:3000])
 for f in sorted(glob.glob('fotos/*.jpg')):

@@ -462,6 +462,15 @@ class AppSettings private constructor(context: Context) {
         _subtitlesEnabled.value = enabled
     }
 
+    /** Poner la TV a la velocidad del video. Apagado de fábrica: la TV queda en negro un instante al cambiar. */
+    private val _matchFrameRate = MutableStateFlow(prefs.getBoolean(KEY_MATCH_FRAME_RATE, false))
+    val matchFrameRate: StateFlow<Boolean> = _matchFrameRate.asStateFlow()
+
+    fun setMatchFrameRate(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_MATCH_FRAME_RATE, enabled).apply()
+        _matchFrameRate.value = enabled
+    }
+
     fun setGuidePreviewVideo(enabled: Boolean) {
         prefs.edit().putBoolean(KEY_PREVIEW_VIDEO, enabled).apply()
         _guidePreviewVideo.value = enabled
@@ -940,6 +949,7 @@ class AppSettings private constructor(context: Context) {
         private const val KEY_BUFFER_PRESET = "buffer_preset"
         private const val KEY_DECODER = "decoder_preference"
         private const val KEY_GUIDE_HISTORY = "guide_history"
+        private const val KEY_MATCH_FRAME_RATE = "match_frame_rate"
         private const val KEY_PREVIEW_VIDEO = "guide_preview_video"
         private const val KEY_PREVIEW_SOUND = "guide_preview_sound"
         private const val KEY_PREVIEW_MODE = "guide_preview_mode"

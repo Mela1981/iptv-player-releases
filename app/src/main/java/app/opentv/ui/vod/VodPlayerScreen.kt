@@ -522,6 +522,7 @@ fun VodPlayerScreen(
                 detectTapGestures { if (controlsVisible) controlsVisible = false else reveal() }
             },
     ) {
+        app.opentv.ui.player.MatchScreenToVideo(controller)
         VideoFrame(controller.player, aspect, contentKey = Unit, onView = { playerView[0] = it })
 
         when (val current = state) {

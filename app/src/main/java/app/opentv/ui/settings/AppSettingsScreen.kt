@@ -428,6 +428,20 @@ fun AppSettingsScreen(
             Spacer(Modifier.height(8.dp))
             BufferPresetSection(settings)
             Spacer(Modifier.height(8.dp))
+            if (appMode == AppSettings.AppMode.TV) {
+                val matchRate by settings.matchFrameRate.collectAsState()
+                val rates = remember { app.opentv.ui.player.screenRates(context) }
+                ToggleRow(
+                    title = "Ajustar la TV a la velocidad del video",
+                    subtitle = if (rates.size > 1) {
+                        "El fútbol y las películas se mueven más fluidos. La TV puede quedar en negro un instante al abrir un canal. Velocidades de esta TV: ${rates.joinToString(", ")} Hz."
+                    } else {
+                        "Esta TV entrega una sola velocidad" + rates.firstOrNull()?.let { " ($it Hz)" }.orEmpty() + ", así que no cambia nada."
+                    },
+                    checked = matchRate,
+                    onToggle = settings::setMatchFrameRate,
+                )
+            }
             ToggleRow(
                 title = stringResource(R.string.settings_decoder_title),
                 subtitle = stringResource(R.string.settings_decoder_subtitle),

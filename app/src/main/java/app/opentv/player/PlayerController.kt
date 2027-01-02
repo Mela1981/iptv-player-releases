@@ -109,6 +109,8 @@ class PlayerController(
      * playback session opens.
      */
     bufferPreset: BufferPreset = AppSettings.get(context).bufferPreset.value,
+    /** Uno de los recuadros de "varios canales": memoria acotada y calidad acorde a su tamaño. */
+    private val tile: Boolean = false,
 ) {
 
     /** Channel-surf debounce for this controller — longer for the preview so browsing is calm. */
@@ -120,7 +122,13 @@ class PlayerController(
         data class Playing(val title: String) : State
         data object Ended : State
         /** Playback stopped and retries are exhausted. [message] is written for humans. */
-        data class Error(val title: String, val message: String, val canRetry: Boolean) : State
+        data class Error(
+            val title: String,
+            val message: String,
+            val canRetry: Boolean,
+            /** Va a reintentar solo en un momento: todavía no es una falla para el usuario. */
+            val retrying: Boolean = false,
+        ) : State
     }
 
     data class Request(
@@ -174,6 +182,11 @@ class PlayerController(
     private var hasPlayed = false
     private var tunedAt = 0L
     @Volatile private var framesShown = 0
+
+    private val meter = FrameRateMeter()
+    private val _frameRate = MutableStateFlow(0f)
+    /** Cuadros por segundo de lo que se está viendo; 0 mientras se mide. */
+    val frameRate: StateFlow<Float> = _frameRate.asStateFlow()
 
     /**
      * Held so the User-Agent can be swapped per source before each tune.
@@ -255,6 +268,7 @@ class PlayerController(
             .setPreferredTextLanguage(java.util.Locale.getDefault().language)
             .setSelectUndeterminedTextLanguage(true)
             .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, !subtitlesEnabled)
+            .apply { if (tile) setMaxVideoSize(1280, 720) }
             .build()
     }
 
@@ -326,6 +340,7 @@ class PlayerController(
                 )
                 // Retain the last few minutes so pause/rewind of live TV has something to seek into.
                 .apply { if (dvr) setBackBuffer(DVR_BACK_BUFFER_MILLIS, true) }
+                .apply { if (tile) setTargetBufferBytes(TILE_BUFFER_BYTES).setPrioritizeTimeOverSizeThresholds(false) }
                 .build(),
         )
         .build()
@@ -379,6 +394,7 @@ class PlayerController(
                         title = request?.title.orEmpty(),
                         message = PlaybackErrors.describe(error, videoName()),
                         canRetry = consecutiveFailures < MAX_AUTO_RESTARTS,
+                        retrying = consecutiveFailures < MAX_AUTO_RESTARTS && request != null,
                     )
                     if (error.errorCode in PlaybackException.ERROR_CODE_DECODER_INIT_FAILED..PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED) {
                         softwareRetry = true
@@ -400,7 +416,10 @@ class PlayerController(
     init {
         player.addAnalyticsListener(facts)
         // El primer cuadro se muestra detenido; el segundo es cuando la imagen de verdad se mueve
-        player.setVideoFrameMetadataListener { _, _, _, _ -> if (framesShown < 2 && ++framesShown == 2) logStart("Movimiento") }
+        player.setVideoFrameMetadataListener { timeUs, _, _, _ ->
+            if (framesShown < 2 && ++framesShown == 2) logStart("Movimiento")
+            if (_frameRate.value == 0f) meter.add(timeUs)?.let { _frameRate.value = it }
+        }
         player.addAnalyticsListener(object : androidx.media3.exoplayer.analytics.AnalyticsListener {
             // Queda en el registro del equipo cuánto tardan la imagen y la voz desde que se elige el canal
             override fun onRenderedFirstFrame(
@@ -457,6 +476,7 @@ class PlayerController(
             facts.reset()
             tunedAt = android.os.SystemClock.elapsedRealtime()
             framesShown = 0
+            _frameRate.value = 0f
             diagnostics?.onPlayRequested(request, restart)
             currentReachedReady = false
             // A playlist can give a channel its own headers and licence, after a `|` on the URL.
@@ -725,6 +745,7 @@ class PlayerController(
         const val INITIAL_BACKOFF_MILLIS = 500L
         const val MAX_BACKOFF_MILLIS = 8_000L
         const val MAX_LOAD_RETRIES = 5
+        const val TILE_BUFFER_BYTES = 16 * 1024 * 1024
         const val MAX_AUTO_RESTARTS = 3
         // MM IPTV: reapertura cuando un canal en vivo se queda sin pista de audio
         const val MAX_AUDIO_RESTARTS = 3
